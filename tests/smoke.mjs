@@ -3356,6 +3356,53 @@ await test('boats float, carry cargo and minecarts follow rails', () => {
   assert.ok(cart.position.x >= 4, 'a cart still reaches the last rail');
 });
 
+await test('right-clicking water places a boat even though building raycasts skip fluids', async () => {
+  globalThis.location ??= { search: '' };
+  const { Game } = await import('../src/game/Game.js');
+  const world = makeWaterWorld();
+  const spawned = [];
+  const toasts = [];
+  let consumed = 0;
+  const fakeGame = Object.assign(Object.create(Game.prototype), {
+    world,
+    player: {
+      position: { x: 12, y: SEA_LEVEL - 4, z: 0 },
+      eyePosition: { x: 12, y: SEA_LEVEL - 2, z: 0 },
+      getDirection: () => ({ x: -1, y: 0, z: 0 }),
+      sneaking: false,
+      // Normal targeting ignores fluids, exactly like the real player raycast.
+      raycast(_world, _distance, includeFluids = false) {
+        return includeFluids ? { x: 2, y: SEA_LEVEL, z: 0, id: 11, normal: { x: 0, y: 1, z: 0 } } : null;
+      },
+    },
+    entities: {
+      pick() { return null; },
+      findAllNear() { return []; },
+      spawnVehicle(type, x, y, z) {
+        const entity = { type, name: 'Лодка', position: { x, y, z } };
+        spawned.push(entity);
+        return entity;
+      },
+    },
+    inventory: {
+      selectedStack: { id: ITEM_IDS.BOAT, count: 2 },
+      consumeSelected(count) { consumed += count; },
+    },
+    isCreative: () => false,
+    audio: { playClick() {} },
+    hud: { toast(message) { toasts.push(message); } },
+    onInventoryChanged() {},
+  });
+
+  assert.equal(fakeGame.useItem(), undefined);
+  assert.equal(spawned.length, 1, 'a right click on the river places the boat');
+  assert.equal(spawned[0].type, 'boat');
+  assert.equal(spawned[0].position.x, 2.5);
+  assert.ok(spawned[0].position.y < SEA_LEVEL && spawned[0].position.y > SEA_LEVEL - 1);
+  assert.equal(consumed, 1, 'survival spends one boat');
+  assert.match(toasts.at(-1), /Лодка поставлена/);
+});
+
 console.log(`\n${results.length - failed}/${results.length} tests passed.`);
 if (failed > 0) {
   console.error(`${failed} test(s) failed.`);

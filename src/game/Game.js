@@ -3407,8 +3407,16 @@ export class Game {
 
   /** Places a held boat, chest boat or minecart in front of the player. */
   placeVehicle(type, target) {
-    if (!this.entities || !this.world || !target) return false;
+    if (!this.entities || !this.world) return false;
     if (!['boat', 'chest_boat', 'minecart'].includes(type)) return false;
+
+    // The normal build raycast skips fluids, so a right click aimed at the
+    // river reaches here with `target === null`. Ask for a fluid-aware raycast
+    // before validating the target for any vehicle type.
+    if (type !== 'minecart' && target?.id !== 11) {
+      target = this.player?.raycast?.(this.world, undefined, true) ?? target;
+    }
+    if (!target) return false;
 
     let x;
     let y;
