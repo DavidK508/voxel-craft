@@ -1447,6 +1447,54 @@ function drawExtraItemIcon(ctx, key, item = null) {
     rect(10, 11, 4, 3, '#d4d2c6');
   } else if (key === 'string') {
     for (let i = 0; i < 12; i++) setIconPixel(ctx, 3 + ((i * 5) % 10), 2 + i, '#e8e8e8');
+  } else if (key === 'sugar_cane') {
+    rect(5, 1, 6, 14, '#4d9a3c');
+    rect(6, 1, 4, 14, '#69b84b');
+    for (let y = 3; y < 15; y += 4) {
+      rect(5, y, 6, 1, '#2f6b2a');
+      setIconPixel(ctx, 6, y + 1, '#a8d76a');
+    }
+  } else if (key === 'paper') {
+    rect(3, 2, 10, 12, '#f4f0dc');
+    rect(4, 3, 8, 10, '#fffdf2');
+    rect(11, 2, 2, 2, '#d6cfb4');
+    for (let y = 5; y <= 11; y += 2) rect(5, y, 6, 1, '#b8b6a6');
+    setIconPixel(ctx, 4, 2, '#d6cfb4');
+  } else if (key === 'book') {
+    rect(3, 2, 10, 12, '#7b3f22');
+    rect(4, 3, 8, 10, '#a85b30');
+    rect(4, 3, 1, 10, '#5e2f18');
+    rect(12, 4, 2, 9, '#f0ead2');
+    rect(6, 5, 5, 1, '#e8c86a');
+    rect(6, 8, 5, 1, '#e8c86a');
+  } else if (key === 'compass' || key === 'clock') {
+    for (let y = 2; y < 14; y++) {
+      for (let x = 2; x < 14; x++) {
+        const d = Math.hypot(x - 7.5, y - 7.5);
+        if (d <= 5.8) setIconPixel(ctx, x, y, d > 4.6 ? '#d9a928' : '#f2efe0');
+      }
+    }
+    if (key === 'compass') {
+      rect(7, 4, 1, 6, '#c33b36');
+      rect(7, 10, 1, 2, '#e8e8ee');
+      rect(7, 4, 1, 1, '#f07a6a');
+    } else {
+      rect(7, 6, 1, 4, '#33333a');
+      rect(8, 8, 3, 1, '#33333a');
+      setIconPixel(ctx, 7, 7, '#d9a928');
+    }
+  } else if (key === 'map') {
+    rect(2, 3, 12, 10, '#ddd2a8');
+    rect(3, 4, 10, 8, '#f0e6bd');
+    for (let y = 5; y <= 10; y += 2) {
+      for (let x = 4; x <= 11; x++) {
+        if ((x + y) % 3) setIconPixel(ctx, x, y, '#c9bb8c');
+      }
+    }
+    rect(7, 6, 1, 4, '#8f6a3c');
+    rect(8, 8, 3, 1, '#8f6a3c');
+    rect(4, 9, 2, 2, '#7cb45a');
+    rect(10, 5, 2, 2, '#c33b36');
   } else if (key === 'gunpowder') {
     for (let i = 0; i < 20; i++) {
       const x = 3 + ((i * 7) % 10);

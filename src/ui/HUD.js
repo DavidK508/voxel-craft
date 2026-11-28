@@ -51,6 +51,7 @@ export class HUD {
     this.bossBar = $('boss-bar');
     this.bossNameEl = $('boss-name');
     this.bossFillEl = $('boss-fill');
+    this.minimapEl = $('minimap');
     this.mapCanvas = $('minimap-canvas');
     this.mapCtx = this.mapCanvas?.getContext?.('2d') ?? null;
     this.terrainCanvas = document.createElement('canvas');
@@ -64,6 +65,7 @@ export class HUD {
     this.hungerIcons = [];
     this.hotbarSlots = [];
     this.toastTimer = 0;
+    this.mapTimer = 0;
     this.heldTimer = 0;
     this.damageTimer = 0;
     this.lastBiome = '';
@@ -374,6 +376,19 @@ export class HUD {
     clearTimeout(this.toastTimer);
     this.toastTimer = setTimeout(() => {
       this.toastEl.classList.add('hidden');
+    }, duration);
+  }
+
+  /** Crafted map temporarily enlarges the minimap into a full field map. */
+  showMap(duration = 6000) {
+    if (!this.minimapEl) return;
+    clearTimeout(this.mapTimer);
+    this.minimapEl.classList.remove('map-open');
+    // Force a style flush so consecutive uses replay the pop-in transition.
+    void this.minimapEl.offsetWidth;
+    this.minimapEl.classList.add('map-open');
+    this.mapTimer = setTimeout(() => {
+      this.minimapEl.classList.remove('map-open');
     }, duration);
   }
 

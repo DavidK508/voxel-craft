@@ -2579,3 +2579,371 @@ h1, h2, h3, h4, p, label, small, kbd, output {
   font-family: var(--pixel);
   text-shadow: 1px 1px 0 #000;
 }
+
+/* ---------- Minecraft-like screens and recipe book ----------
+   The title screen keeps the animated panorama but drops the floating glass
+   card: the logo sits high, the buttons share one 320px column, and the world
+   list sits underneath like the classic "Select world" panel. */
+
+.menu-screen {
+  background:
+    radial-gradient(circle at 50% 22%, rgba(255, 255, 255, 0.42), transparent 26%),
+    linear-gradient(180deg, #4f96cf 0%, #9dcbe6 44%, #cfe3ea 58%, #79a858 59%, #376b2b 100%);
+}
+
+.menu-screen::after {
+  inset: auto 0 0;
+  height: 34%;
+  background: linear-gradient(180deg, #5d9a44 0%, #2f6128 55%, #214a20 100%);
+  clip-path: polygon(0 46%, 8% 28%, 16% 43%, 25% 16%, 35% 42%, 48% 21%, 60% 44%, 72% 13%, 84% 39%, 94% 23%, 100% 36%, 100% 100%, 0 100%);
+  mix-blend-mode: normal;
+  opacity: 0.92;
+}
+
+.menu-content {
+  width: min(760px, 94vw);
+  gap: 14px;
+  padding: 20px 14px 18px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.logo-cube {
+  display: none;
+}
+
+.logo {
+  font-family: var(--pixel);
+  font-size: clamp(38px, 6.4vw, 68px);
+  font-weight: 700;
+  letter-spacing: 2px;
+  color: #fff;
+  -webkit-text-stroke: 1px #2b2b2b;
+  text-shadow: 4px 4px 0 #3f3f3f, 8px 8px 0 rgba(0, 0, 0, 0.3);
+}
+
+.logo span {
+  color: #8bd448;
+  text-shadow: 4px 4px 0 #2f6b2a, 8px 8px 0 rgba(0, 0, 0, 0.3);
+}
+
+.tagline {
+  color: #fff;
+  font-size: 12px;
+  text-shadow: 2px 2px 0 #000;
+}
+
+.menu-actions {
+  width: min(320px, 100%);
+  gap: 6px;
+}
+
+.menu-actions .mc-button {
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 12px;
+  font-size: 15px;
+}
+
+.world-panel {
+  width: min(420px, 100%);
+  gap: 8px;
+  padding: 10px 12px 12px;
+}
+
+.world-panel-head h3 {
+  margin: 0;
+  color: #fff;
+  font-size: 14px;
+  text-shadow: 2px 2px 0 #000;
+}
+
+.world-panel-head h3,
+#world-list-hint {
+  text-shadow: 1px 1px 0 #000;
+}
+
+.world-list {
+  max-height: 148px;
+}
+
+.world-row,
+.world-row:hover,
+.world-row:active,
+.world-row.selected {
+  border: 2px solid #373737;
+  border-radius: 0;
+  background: #8b8b8b;
+  box-shadow: inset 2px 2px 0 #fff, inset -2px -2px 0 #5f5f5f;
+}
+
+.world-row.selected {
+  border-color: #fff;
+  background: #6a9e52;
+}
+
+.world-row-name,
+.world-row-date,
+.world-row-meta,
+.world-empty {
+  color: #fff;
+  text-shadow: 1px 1px 0 #3f3f3f;
+}
+
+.menu-footer {
+  width: 100%;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 2px solid rgba(255, 255, 255, 0.28);
+}
+
+.controls-card {
+  padding: 8px 10px;
+}
+
+.controls-card h3,
+.version-card,
+.version-card span {
+  color: #fff;
+  text-shadow: 1px 1px 0 #000;
+}
+
+.controls-grid {
+  grid-template-columns: repeat(2, minmax(140px, 1fr));
+  gap: 4px 12px;
+  font-size: 11px;
+}
+
+.menu-footer kbd {
+  border: 2px solid #373737;
+  border-radius: 0;
+  background: #8b8b8b;
+  color: #fff;
+  box-shadow: inset 1px 1px 0 #fff, inset -1px -1px 0 #5f5f5f;
+}
+
+.version-card {
+  padding: 6px 10px;
+  font-size: 11px;
+}
+
+/* Dialogs read like plain MC option screens: dark slab, chunky white text. */
+.modal-card {
+  padding: 22px 24px 20px;
+}
+
+.modal-card h2 {
+  margin-bottom: 16px;
+  color: #fff;
+  font-size: 24px;
+  text-align: center;
+  text-shadow: 2px 2px 0 #000;
+}
+
+.modal-card .field > span,
+.mode-option-title,
+.mode-option small {
+  color: #fff;
+  text-shadow: 1px 1px 0 #000;
+}
+
+.modal-card input[type='text'],
+.modal-card input[type='number'] {
+  border: 2px solid #0f0f0f;
+  border-radius: 0;
+  background: #8b8b8b;
+  color: #fff;
+  box-shadow: inset 2px 2px 0 #5f5f5f;
+}
+
+/* Inventory: player and armour at the left, crafting at the right, backpack
+   underneath — the same reading order as Minecraft's survival inventory. */
+.inventory-panel {
+  width: min(920px, calc(100vw - 24px));
+  padding: 14px;
+}
+
+.inventory-head {
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.inventory-head h2 {
+  font-size: 20px;
+}
+
+.inventory-head p {
+  font-size: 11px;
+}
+
+.inventory-panel .icon-button {
+  width: 30px;
+  height: 30px;
+  border: 2px solid #373737;
+  border-radius: 0;
+  background: #8b8b8b;
+  box-shadow: inset 2px 2px 0 #fff, inset -2px -2px 0 #5f5f5f;
+}
+
+.inventory-body {
+  grid-template-columns: auto auto minmax(0, 1fr);
+  grid-template-areas:
+    'character craft extra'
+    'armor     craft extra'
+    'main      main  main';
+  gap: 10px 16px;
+  margin-bottom: 10px;
+}
+
+.inventory-body > #character-preview { grid-area: character; }
+.inventory-body > .armor-row { grid-area: armor; }
+.inventory-body > #crafting-area { grid-area: craft; }
+.inventory-body > #chest-area,
+.inventory-body > #cooking-area { grid-area: extra; }
+.inventory-body > .inventory-main { grid-area: main; }
+
+.inventory-body > .armor-row {
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.armor-slots {
+  grid-template-columns: var(--slot-size);
+  gap: 2px;
+}
+
+#crafting-area {
+  align-self: start;
+  padding: 8px;
+  border: 2px solid #8b8b8b;
+  border-radius: 0;
+  background: #b6b6b6;
+  box-shadow: inset 2px 2px 0 #fff, inset -2px -2px 0 #7b7b7b;
+}
+
+.craft-arrow {
+  color: #3f3f3f;
+  font-size: 20px;
+}
+
+.inventory-main {
+  display: flex;
+  justify-content: center;
+  padding-top: 8px;
+  border-top: 2px solid #8b8b8b;
+}
+
+.inventory-hotbar {
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: 2px solid #8b8b8b;
+}
+
+.inventory-tip {
+  color: #3f3f3f;
+  text-shadow: 1px 1px 0 #fff;
+  font-size: 10px;
+}
+
+/* Recipe book gets the familiar filter tabs and inset grey cards. */
+.recipe-book {
+  margin-bottom: 8px;
+  padding: 8px;
+  border: 2px solid #8b8b8b;
+  border-radius: 0;
+  background: #8b8b8b;
+  box-shadow: inset 2px 2px 0 #fff, inset -2px -2px 0 #5f5f5f;
+}
+
+.recipe-book-head h3 {
+  font-size: 13px;
+}
+
+.recipe-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.recipe-tab {
+  padding: 4px 8px;
+  border: 2px solid #373737;
+  border-radius: 0;
+  background: #8b8b8b;
+  color: #fff;
+  box-shadow: inset 2px 2px 0 #fff, inset -2px -2px 0 #5f5f5f;
+  font-family: var(--pixel);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.recipe-tab:hover {
+  background: #9c9c9c;
+}
+
+.recipe-tab.active {
+  background: #6a9e52;
+  box-shadow: inset 2px 2px 0 #b6d99f, inset -2px -2px 0 #3f6a2e;
+}
+
+.recipe-list {
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 4px;
+  max-height: min(220px, 30dvh);
+  padding-right: 2px;
+}
+
+.inventory-panel .recipe-card {
+  padding: 6px;
+  border: 2px solid #373737;
+  border-radius: 0;
+  background: #8b8b8b;
+  box-shadow: inset 2px 2px 0 #fff, inset -2px -2px 0 #5f5f5f;
+}
+
+.inventory-panel .recipe-card:hover {
+  border-color: #fff;
+}
+
+/* A crafted map turns the corner minimap into a temporary field map. */
+.minimap {
+  transition: width 140ms steps(3, end);
+}
+
+.minimap.map-open {
+  z-index: 40;
+  width: min(72vw, 520px);
+  border-color: #fff;
+  background: #8b8b8b;
+}
+
+.minimap.map-open canvas {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1 / 1;
+}
+
+@media (max-width: 780px) {
+  .inventory-body {
+    grid-template-columns: auto auto;
+    grid-template-areas:
+      'character craft'
+      'armor     craft'
+      'main      main';
+  }
+
+  .character-preview,
+  .character-preview-canvas {
+    width: 96px;
+    height: 138px;
+  }
+
+  .controls-grid {
+    grid-template-columns: 1fr;
+  }
+}

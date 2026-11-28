@@ -66,7 +66,7 @@ import { HUD } from '../src/ui/HUD.js';
 import { ContainerStorage } from '../src/game/ContainerStorage.js';
 import { isInWater, waterSurfaceAt } from '../src/shared/water.js';
 import { TEXTURE_COUNT, TILE } from '../src/shared/textures.js';
-import { RECIPES, findRecipe } from '../src/shared/recipes.js';
+import { RECIPES, findRecipe, getRecipeCategory } from '../src/shared/recipes.js';
 import { villageChestLoot } from '../src/shared/loot.js';
 import { SimplexNoise, NoiseField, mulberry32 } from '../src/shared/noise.js';
 import { Inventory } from '../src/game/Inventory.js';
@@ -2962,7 +2962,15 @@ await test('explosions remove blocks, spare bedrock and chain into dynamite', as
     updatePrimedTnt: Game.prototype.updatePrimedTnt,
   };
 
-  const removed = Game.prototype.explodeAt.call(game, 0.5, 5.5, 0.5, { radius: 2, damage: 7 });
+  // Debris is emitted probabilistically; pin the roll so this stays deterministic.
+  const random = Math.random;
+  let removed;
+  try {
+    Math.random = () => 0;
+    removed = Game.prototype.explodeAt.call(game, 0.5, 5.5, 0.5, { radius: 2, damage: 7 });
+  } finally {
+    Math.random = random;
+  }
   assert.ok(removed >= 1, 'the blast must clear breakable blocks');
   assert.equal(game.world.getBlock(0, 5, 0), 0, 'stone at the centre is gone');
   assert.equal(game.world.getBlock(1, 5, 0), 13, 'bedrock survives');
@@ -3105,6 +3113,112 @@ await test('GUI uses flat classic Minecraft styling', () => {
   const sky = readFileSync(new URL('../src/render/Sky.js', import.meta.url), 'utf8');
   assert.ok(sky.includes('export const CLOUD_CELL'), 'clouds are built from pixel cells');
   assert.ok(sky.includes('sunSquare') && sky.includes('moonSquare'), 'sun and moon are flat squares');
+});
+
+await test('paper, books and navigation tools join the crafting roster', () => {
+  assert.equal(getItem(ITEM_IDS.SUGAR_CANE)?.key, 'sugar_cane');
+  assert.equal(getItem(ITEM_IDS.BOOK)?.key, 'book');
+  assert.ok(
+    getBlock(201).drops?.some((drop) => drop.id === ITEM_IDS.SUGAR_CANE && drop.chance > 0),
+    'tall grass must yield the paper ingredient',
+  );
+
+  const paper = findRecipe([481, 481, 481, null, null, null, null, null, null], 3);
+  assert.equal(paper?.result.id, ITEM_IDS.PAPER);
+  assert.equal(paper?.result.count, 3);
+
+  const book = findRecipe([482, 482, 482, 420, null, null, null, null, null], 3);
+  assert.equal(book?.result.id, ITEM_IDS.BOOK);
+
+  const bookshelf = findRecipe([483, 483, 483, 5, 5, 5, null, null, null], 3);
+  assert.equal(bookshelf?.result.id, 48, 'books and planks assemble a bookshelf');
+
+  const compass = findRecipe([null, 403, null, 403, 449, 403, null, 403, null], 3);
+  assert.equal(compass?.result.id, ITEM_IDS.COMPASS);
+  const clock = findRecipe([null, 404, null, 404, 449, 404, null, 404, null], 3);
+  assert.equal(clock?.result.id, ITEM_IDS.CLOCK);
+  const map = findRecipe([482, 482, 482, 482, 484, 482, 482, 482, 482], 3);
+  assert.equal(map?.result.id, ITEM_IDS.MAP);
+
+  for (const id of [ITEM_IDS.SUGAR_CANE, ITEM_IDS.PAPER, ITEM_IDS.BOOK, ITEM_IDS.COMPASS, ITEM_IDS.CLOCK, ITEM_IDS.MAP]) {
+    assert.equal(createItemStack(id)?.id, id, `item ${id} must be stackable`);
+  }
+});
+
+await test('familiar blocks gain the recipes they were missing', () => {
+  assert.equal(findRecipe([8, 401, null, null], 2)?.result.id, 12, 'sand and coal make glass');
+  const fence = findRecipe([5, 400, 5, 5, 400, 5, null, null, null], 3);
+  assert.equal(fence?.result.id, 68);
+  assert.equal(fence?.result.count, 3);
+  assert.equal(findRecipe([441, 441, 441, 441, 441, 441, 441, 441, 441], 3)?.result.id, 60);
+  assert.equal(findRecipe([24, 24, 24, 24], 2)?.result.id, 23);
+  assert.equal(findRecipe([423, 423, 423, 423], 2)?.result.id, 42);
+});
+
+await test('recipe book groups recipes into Minecraft-style tabs', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8');
+  for (const filter of ['all', 'building', 'redstone', 'food', 'gear', 'misc']) {
+    assert.match(html, new RegExp(`data-recipe-filter="${filter}"`));
+  }
+  assert.match(css, /\.recipe-tab\.active\s*\{[^}]*background:\s*#6a9e52/);
+
+  const byId = (id) => RECIPES.find((recipe) => recipe.id === id);
+  assert.equal(getRecipeCategory(byId('bread')), 'food');
+  assert.equal(getRecipeCategory(byId('stone_pickaxe')), 'gear');
+  assert.equal(getRecipeCategory(byId('redstone_block')), 'redstone');
+  assert.equal(getRecipeCategory(byId('chest')), 'building');
+  assert.equal(getRecipeCategory(byId('book')), 'misc');
+});
+
+await test('Menus use the Minecraft inventory and title-screen layout', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8');
+  const inventory = html.slice(
+    html.indexOf('<section id="inventory-screen"'),
+    html.indexOf('<section id="trade-screen"'),
+  );
+  assert.ok(inventory.indexOf('id="armor-slots"') < inventory.indexOf('class="inventory-main"'),
+    'armour belongs beside the character, above the backpack');
+  assert.match(css, /grid-template-areas:\s*['"][\s\S]*?character craft extra/);
+  assert.match(css, /\.menu-content\s*\{[^}]*background:\s*transparent/);
+  assert.match(css, /\.logo\s*\{[^}]*-webkit-text-stroke/);
+  assert.match(css, /\.minimap\.map-open\s*\{/);
+});
+
+await test('crafted compass, clock and map report useful information', async () => {
+  const { Game } = await import('../src/game/Game.js');
+  const messages = [];
+  let mapsOpened = 0;
+  const game = Object.create(Game.prototype);
+  game.player = { position: { x: 12.8, y: 64, z: -4.2 } };
+  game.timeOfDay = 6000;
+  game.facingLabel = () => 'север';
+  game.hud = {
+    toast(message) { messages.push(message); },
+    showMap() { mapsOpened++; },
+  };
+
+  assert.equal(Game.prototype.useSpecialItem.call(game, getItem(ITEM_IDS.COMPASS)), true);
+  assert.match(messages.at(-1), /X 12 · Z -5 · север/);
+  assert.equal(Game.prototype.useSpecialItem.call(game, getItem(ITEM_IDS.CLOCK)), true);
+  assert.match(messages.at(-1), /12:00 · день/);
+  assert.equal(Game.prototype.useSpecialItem.call(game, getItem(ITEM_IDS.MAP)), true);
+  assert.equal(mapsOpened, 1, 'a map opens the enlarged field map');
+  assert.match(messages.at(-1), /Карта: X 12 · Z -5/);
+
+  const hud = Object.create(HUD.prototype);
+  const classes = new Set();
+  hud.minimapEl = {
+    offsetWidth: 0,
+    classList: {
+      add(name) { classes.add(name); },
+      remove(name) { classes.delete(name); },
+    },
+  };
+  hud.showMap(20);
+  assert.ok(classes.has('map-open'));
+  clearTimeout(hud.mapTimer);
 });
 
 console.log(`\n${results.length - failed}/${results.length} tests passed.`);

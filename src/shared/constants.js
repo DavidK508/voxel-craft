@@ -36,5 +36,8 @@ export const MAX_RENDER_DISTANCE = 12;
 
 export const SAVE_VERSION = 3;
 
+/** Sugar cane is the first link in the paper/book crafting chain. */
+export const SUGAR_CANE_ITEM = 481;
+
 export const blockKey = (x, y, z) => `${x},${y},${z}`;
 export const chunkKey = (cx, cz) => `${cx},${cz}`;

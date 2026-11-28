@@ -1,4 +1,4 @@
-import { ITEM_IDS, SPEAR_IDS } from './items.js';
+import { ITEM_IDS, SPEAR_IDS, getItem } from './items.js';
 
 const WOOD = [5];
 const STONE = [4];
@@ -98,6 +98,47 @@ export const RECIPES = Object.freeze([
   { id: 'horse_armor', pattern: ['L L', 'LLL', 'LLL'], key: { L: 420 }, result: { id: 444, count: 1 } },
   { id: 'string_from_wool', shapeless: [{ any: [42] }], result: { id: 423, count: 4 } },
   { id: 'torch', shapeless: [{ any: [401] }, { any: [400] }], result: { id: 63, count: 4 } },
+  // Classic paper, book and bookshelf chain. Sugar cane grows from tall grass.
+  {
+    id: 'paper',
+    pattern: ['SSS'],
+    key: { S: ITEM_IDS.SUGAR_CANE },
+    result: { id: ITEM_IDS.PAPER, count: 3 },
+  },
+  {
+    id: 'book',
+    shapeless: [
+      { any: [ITEM_IDS.PAPER] }, { any: [ITEM_IDS.PAPER] }, { any: [ITEM_IDS.PAPER] },
+      { any: [420] },
+    ],
+    result: { id: ITEM_IDS.BOOK, count: 1 },
+  },
+  { id: 'bookshelf', pattern: ['BBB', 'PPP'], key: { B: ITEM_IDS.BOOK, P: 5 }, result: { id: 48, count: 1 } },
+  // Navigation items: a compass points home, a clock reads the world time.
+  {
+    id: 'compass',
+    pattern: [' I ', 'IRI', ' I '],
+    key: { I: 403, R: 449 },
+    result: { id: ITEM_IDS.COMPASS, count: 1 },
+  },
+  {
+    id: 'clock',
+    pattern: [' G ', 'GRG', ' G '],
+    key: { G: 404, R: 449 },
+    result: { id: ITEM_IDS.CLOCK, count: 1 },
+  },
+  {
+    id: 'map',
+    pattern: ['PPP', 'PCP', 'PPP'],
+    key: { P: ITEM_IDS.PAPER, C: ITEM_IDS.COMPASS },
+    result: { id: ITEM_IDS.MAP, count: 1 },
+  },
+  // More familiar blocks that were already in the world but had no recipe.
+  { id: 'glass', shapeless: [{ any: [8] }, { any: [401] }], result: { id: 12, count: 1 } },
+  { id: 'oak_fence', pattern: ['PSP', 'PSP'], key: { P: 5, S: 400 }, result: { id: 68, count: 3 } },
+  { id: 'hay_block', pattern: ['WWW', 'WWW', 'WWW'], key: { W: 441 }, result: { id: 60, count: 1 } },
+  { id: 'bricks', pattern: ['CC', 'CC'], key: { C: 24 }, result: { id: 23, count: 1 } },
+  { id: 'wool_from_string', pattern: ['SS', 'SS'], key: { S: 423 }, result: { id: 42, count: 1 } },
   // Dynamite: five gunpowder and four sand in a checkerboard.
   { id: 'tnt', pattern: ['GSG', 'SGS', 'GSG'], key: { G: ITEM_IDS.GUNPOWDER, S: 8 }, result: { id: 205, count: 1 } },
   // A bed is three wool above three planks, just like Minecraft.
@@ -130,6 +171,16 @@ export const RECIPES = Object.freeze([
   ...spearRecipes,
   ...hoeRecipes,
 ]);
+
+/** Recipe-book tab for a recipe, matching the categories shown in the GUI. */
+export function getRecipeCategory(recipe) {
+  const result = getItem(recipe.result.id);
+  if (result?.food) return 'food';
+  if (result?.tool || result?.armor) return 'gear';
+  if (/redstone|piston|lever|button|plate|repeater|lamp|dust|tnt/.test(recipe.id)) return 'redstone';
+  if (result?.placeBlock || recipe.result.id < 256) return 'building';
+  return 'misc';
+}
 
 function normalizeIngredient(ingredient) {
   if (ingredient == null) return [];

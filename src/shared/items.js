@@ -1,4 +1,5 @@
 import { BLOCK_DEFS, getBlock } from './blocks.js';
+import { SUGAR_CANE_ITEM } from './constants.js';
 
 export const ITEM_IDS = Object.freeze({
   STICK: 400,
@@ -45,6 +46,13 @@ export const ITEM_IDS = Object.freeze({
   BEETROOT: 447,
   SLIME_BALL: 448,
   REDSTONE: 449,
+  // Classic paper/book/navigation chain (481+ keeps every older id intact).
+  SUGAR_CANE: SUGAR_CANE_ITEM,
+  PAPER: 482,
+  BOOK: 483,
+  COMPASS: 484,
+  CLOCK: 485,
+  MAP: 486,
   // Farming, stove and cooked-food items (520+ keeps old save ids intact).
   WOODEN_HOE: 520,
   STONE_HOE: 521,
@@ -268,6 +276,21 @@ const materialDefs = [
   { id: 447, key: 'beetroot', name: 'Свёкла', stack: 64, icon: 'beetroot', food: { nutrition: 1, saturation: 0.6 } },
   { id: 448, key: 'slime_ball', name: 'Слизевый шарик', stack: 64, icon: 'slime_ball' },
   { id: 449, key: 'redstone', name: 'Redstone', stack: 64, icon: 'redstone' },
+  { id: ITEM_IDS.SUGAR_CANE, key: 'sugar_cane', name: 'Сахарный тростник', stack: 64, icon: 'sugar_cane' },
+  { id: ITEM_IDS.PAPER, key: 'paper', name: 'Бумага', stack: 64, icon: 'paper' },
+  { id: ITEM_IDS.BOOK, key: 'book', name: 'Книга', stack: 64, icon: 'book' },
+  {
+    id: ITEM_IDS.COMPASS, key: 'compass', name: 'Компас', stack: 64, icon: 'compass',
+    use: 'compass',
+  },
+  {
+    id: ITEM_IDS.CLOCK, key: 'clock', name: 'Часы', stack: 64, icon: 'clock',
+    use: 'clock',
+  },
+  {
+    id: ITEM_IDS.MAP, key: 'map', name: 'Карта', stack: 64, icon: 'map',
+    use: 'map',
+  },
   { id: 473, key: 'raw_fish', name: 'Сырая рыба', stack: 64, icon: 'fish', food: { nutrition: 2, saturation: 1.2 } },
   { id: 524, key: 'frying_pan', name: 'Сковорода', stack: 1, icon: 'frying_pan', use: 'cook' },
   { id: 525, key: 'millet_seeds', name: 'Семена пшена', stack: 64, icon: 'millet_seeds' },

@@ -3281,6 +3281,25 @@ export class Game {
       return true;
     }
 
+    if (item.use === 'compass') {
+      const p = this.player?.position;
+      if (p) this.hud?.toast?.(`X ${Math.floor(p.x)} · Z ${Math.floor(p.z)} · ${this.facingLabel()}`);
+      return Boolean(p);
+    }
+
+    if (item.use === 'clock') {
+      this.hud?.toast?.(`${formatClock(this.timeOfDay)} · ${isDaytime(this.timeOfDay) ? 'день' : 'ночь'}`);
+      return true;
+    }
+
+    if (item.use === 'map') {
+      const p = this.player?.position;
+      if (!p) return false;
+      this.hud?.showMap?.();
+      this.hud?.toast?.(`Карта: X ${Math.floor(p.x)} · Z ${Math.floor(p.z)}`);
+      return true;
+    }
+
     if (item.use === 'saddle') {
       const entity = this.findRideable();
       if (!entity) return false;

@@ -270,6 +270,10 @@
         </div>
         <div class="inventory-body">
           <div id="character-preview" class="character-preview" title="Ваш персонаж и надет броня"></div>
+          <div class="armor-row">
+            <span class="armor-label">Броня</span>
+            <div id="armor-slots" class="armor-slots"></div>
+          </div>
           <div id="crafting-area" class="crafting-area">
             <div id="crafting-grid" class="crafting-grid"></div>
             <div class="craft-arrow">➜</div>
@@ -301,10 +305,6 @@
             <div id="cooking-status" class="cooking-status">Положите еду и топливо</div>
           </div>
           <div class="inventory-main">
-            <div class="armor-row">
-              <span class="armor-label">Броня</span>
-              <div id="armor-slots" class="armor-slots"></div>
-            </div>
             <div id="inventory-grid" class="inventory-grid"></div>
           </div>
         </div>
@@ -319,6 +319,14 @@
           <div class="recipe-book-head">
             <h3>Рецепты</h3>
             <span id="recipe-hint">Нажми на рецепт — ингредиенты разложатся в сетку</span>
+          </div>
+          <div id="recipe-tabs" class="recipe-tabs" role="tablist" aria-label="Категории рецептов">
+            <button type="button" class="recipe-tab active" data-recipe-filter="all">Все</button>
+            <button type="button" class="recipe-tab" data-recipe-filter="building">Блоки</button>
+            <button type="button" class="recipe-tab" data-recipe-filter="redstone">Редстоун</button>
+            <button type="button" class="recipe-tab" data-recipe-filter="food">Еда</button>
+            <button type="button" class="recipe-tab" data-recipe-filter="gear">Снаряжение</button>
+            <button type="button" class="recipe-tab" data-recipe-filter="misc">Разное</button>
           </div>
           <div id="recipe-list" class="recipe-list"></div>
         </div>

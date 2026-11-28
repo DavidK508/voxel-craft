@@ -1,4 +1,4 @@
-import { RECIPES, findRecipe, recipeToPlacement } from '../shared/recipes.js';
+import { RECIPES, findRecipe, getRecipeCategory, recipeToPlacement } from '../shared/recipes.js';
 import {
   COOKING_RECIPES,
   COOKING_SLOTS,
@@ -62,6 +62,7 @@ export class InventoryUI {
     this.closeButton = $('btn-inventory-close');
     this.recipeListEl = $('recipe-list');
     this.recipeHintEl = $('recipe-hint');
+    this.recipeTabsEl = $('recipe-tabs');
     this.creativePanel = $('creative-panel');
     this.creativeGridEl = $('creative-grid');
     this.creativeHintEl = $('creative-hint');
@@ -80,6 +81,7 @@ export class InventoryUI {
     this.cookingStatusEl = $('cooking-status');
     this.cookingRecipeListEl = $('cooking-recipe-list');
 
+    this.recipeFilter = 'all';
     this.cooking = new CookingSession();
     this.cookingMode = false;
     this.cookingCards = new Map();
@@ -213,6 +215,18 @@ export class InventoryUI {
       this.placeRecipe(record.recipe);
     });
 
+    this.recipeTabsEl?.addEventListener('click', (event) => {
+      const tab = event.target.closest?.('.recipe-tab');
+      if (!tab) return;
+      event.preventDefault();
+      this.recipeFilter = tab.dataset.recipeFilter || 'all';
+      for (const button of this.recipeTabsEl.querySelectorAll('.recipe-tab')) {
+        button.classList.toggle('active', button === tab);
+      }
+      this.buildRecipeList();
+      this.audio?.playClick();
+    });
+
     this.creativeGridEl?.addEventListener('mousedown', (event) => {
       const slot = event.target.closest?.('.creative-slot');
       if (!slot) return;
@@ -301,6 +315,7 @@ export class InventoryUI {
 
     let visible = 0;
     for (const recipe of RECIPES) {
+      if (this.recipeFilter !== 'all' && getRecipeCategory(recipe) !== this.recipeFilter) continue;
       const placement = recipeToPlacement(recipe, this.craftingSize);
       if (!placement) continue;
       const card = this.createRecipeCard(recipe, placement);
@@ -312,7 +327,9 @@ export class InventoryUI {
     if (visible === 0) {
       const empty = document.createElement('div');
       empty.className = 'recipe-empty';
-      empty.textContent = 'Для этой сетки рецептов нет.';
+      empty.textContent = this.recipeFilter === 'all'
+        ? 'Для этой сетки рецептов нет.'
+        : 'В этой вкладке для текущей сетки рецептов нет.';
       this.recipeListEl.appendChild(empty);
     }
     if (this.recipeHintEl) {

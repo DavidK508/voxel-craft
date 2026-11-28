@@ -1,5 +1,6 @@
 import { TILE } from './textures.js';
 import { CHEST_BLOCK } from './storage.js';
+import { SUGAR_CANE_ITEM } from './constants.js';
 
 export const AIR = 0;
 
@@ -523,7 +524,11 @@ const defs = [
   // mesher emits them as billboards just like the crop stages.
   {
     id: 201, key: 'tall_grass', name: 'Высокая трава', hardness: 0,
-    faceTiles: all(TILE.tall_grass), drops: [{ id: 533, count: 1, chance: 0.35 }],
+    faceTiles: all(TILE.tall_grass),
+    drops: [
+      { id: 533, count: 1, chance: 0.35 },
+      { id: SUGAR_CANE_ITEM, count: 1, chance: 0.18 },
+    ],
     solid: false, opaque: false, cutout: true, renderLayer: 'cutout',
     mergeSides: false, crossHeight: 0.85,
   },
