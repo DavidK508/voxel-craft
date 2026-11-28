@@ -67,6 +67,24 @@ function quadruped({
   return { group, legs, head };
 }
 
+/** Shared hull for the two boat variants; models are centred on block origin. */
+function boatModel(withChest = false) {
+  const group = new THREE.Group();
+  box(group, 1.2, 0.16, 1.8, 0x6b4325, 0, 0.2, 0);
+  box(group, 1.0, 0.06, 1.5, 0x3f2a19, 0, 0.31, 0);
+  for (const side of [-1, 1]) {
+    box(group, 0.14, 0.34, 1.8, 0x8a5a31, side * 0.58, 0.38, 0);
+    box(group, 1.2, 0.34, 0.14, 0x8a5a31, 0, 0.38, side * 0.84);
+  }
+  box(group, 0.9, 0.05, 0.12, 0xa06a3d, 0, 0.48, -0.62);
+  if (withChest) {
+    box(group, 0.66, 0.44, 0.6, 0x7a542c, 0, 0.57, 0.2);
+    box(group, 0.7, 0.1, 0.64, 0x9a7040, 0, 0.82, 0.2);
+    box(group, 0.16, 0.12, 0.06, 0xd4c07a, 0, 0.62, -0.12);
+  }
+  return { group, legs: [], head: null };
+}
+
 const builders = {
   cow() {
     return quadruped({
@@ -475,6 +493,26 @@ const builders = {
     }
     group.add(head);
     return { group, legs, head };
+  },
+  boat() {
+    return boatModel(false);
+  },
+  chest_boat() {
+    return boatModel(true);
+  },
+  minecart() {
+    const group = new THREE.Group();
+    box(group, 1.0, 0.5, 1.0, 0x5d5f66, 0, 0.56, 0);
+    box(group, 0.82, 0.1, 0.82, 0x34363b, 0, 0.82, 0);
+    box(group, 1.06, 0.1, 1.06, 0x9a9ca3, 0, 0.34, 0);
+    box(group, 0.62, 0.28, 0.62, 0x6b4325, 0, 0.92, 0);
+    for (const x of [-0.44, 0.44]) {
+      for (const z of [-0.34, 0.34]) {
+        const wheel = box(group, 0.12, 0.26, 0.26, 0x2c2d31, x, 0.22, z);
+        wheel.rotation.x = Math.PI / 2;
+      }
+    }
+    return { group, legs: [], head: null };
   },
 };
 

@@ -1142,6 +1142,35 @@ const PAINTERS = {
     for (let x = 7; x <= 8; x++) pixel(ctx, x, 1, 60, 52, 44);
     pixel(ctx, 8, 2, 46, 40, 34);
   },
+  // Rails: two bright iron strips across dark wooden ties, transparent elsewhere.
+  rail_ns: (ctx) => {
+    ctx.clearRect(0, 0, SIZE, SIZE);
+    for (const y of [2, 3, 12, 13]) {
+      for (let x = 1; x <= 14; x++) {
+        pixel(ctx, x, y, x % 5 === 0 ? 92 : 124, x % 5 === 0 ? 60 : 84, x % 5 === 0 ? 34 : 48);
+      }
+    }
+    for (const x of [4, 10]) {
+      for (let y = 0; y < SIZE; y++) {
+        pixel(ctx, x, y, 80, 82, 86);
+        pixel(ctx, x + 1, y, 186, 190, 196);
+      }
+    }
+  },
+  rail_ew: (ctx) => {
+    ctx.clearRect(0, 0, SIZE, SIZE);
+    for (const x of [2, 3, 12, 13]) {
+      for (let y = 1; y <= 14; y++) {
+        pixel(ctx, x, y, y % 5 === 0 ? 92 : 124, y % 5 === 0 ? 60 : 84, y % 5 === 0 ? 34 : 48);
+      }
+    }
+    for (const y of [4, 10]) {
+      for (let x = 0; x < SIZE; x++) {
+        pixel(ctx, x, y, 80, 82, 86);
+        pixel(ctx, x, y + 1, 186, 190, 196);
+      }
+    }
+  },
 };
 
 function makeCanvas(size = SIZE) {
@@ -1522,6 +1551,30 @@ function drawExtraItemIcon(ctx, key, item = null) {
     }
     setIconPixel(ctx, 6, 6, '#c8b98e');
     setIconPixel(ctx, 9, 8, '#c8b98e');
+  } else if (key === 'boat' || key === 'chest_boat') {
+    // Curved oak hull with a darker cockpit and raised bow/stern.
+    for (let y = 6; y <= 12; y++) {
+      const w = y === 6 || y === 12 ? 4 : 6;
+      for (let x = 8 - w; x < 8 + w; x++) {
+        const edge = x < 8 - w + 2 || x >= 8 + w - 2;
+        setIconPixel(ctx, x, y, edge ? '#6b4325' : (x + y) % 3 === 0 ? '#a06a3d' : '#80532e');
+      }
+    }
+    rect(6, 8, 4, 3, '#3e2a18');
+    rect(3, 5, 2, 2, '#6b4325');
+    rect(11, 5, 2, 2, '#6b4325');
+    if (key === 'chest_boat') {
+      rect(6, 6, 4, 4, '#7a542c');
+      rect(6, 6, 4, 1, '#b07a42');
+      rect(7, 8, 2, 1, '#d4c07a');
+    }
+  } else if (key === 'minecart') {
+    rect(3, 5, 10, 7, '#5d5f66');
+    rect(4, 6, 8, 4, '#9a9ca3');
+    rect(3, 5, 10, 1, '#c8cbd2');
+    rect(4, 12, 2, 2, '#3b3d42');
+    rect(10, 12, 2, 2, '#3b3d42');
+    rect(6, 7, 4, 2, '#6b4325');
   } else if (key === 'fish') {
     for (let x = 4; x <= 11; x++) {
       const half = x < 6 || x > 9 ? 2 : 3;

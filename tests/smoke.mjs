@@ -22,6 +22,8 @@ import {
   getLampId,
   getLeverId,
   getPistonId,
+  getRailAxis,
+  getRailId,
   getRepeaterId,
   getWallTorchId,
   isSolid,
@@ -32,6 +34,7 @@ import {
   createItemStack,
   getArmorInfo,
   getSpawnEggId,
+  isCreativeOnlyItem,
   ITEM_IDS,
   SPEAR_IDS,
   getToolInfo,
@@ -100,6 +103,7 @@ import { buildPaddedVolume, meshChunk } from '../src/world/mesher.js';
 import { AQUATIC_MOBS, HOSTILE_MOBS, MOBS, passivePool, spawnablePassive } from '../src/entities/mobs.js';
 import { Entity } from '../src/entities/Entity.js';
 import { EntityManager } from '../src/entities/EntityManager.js';
+import { VEHICLES } from '../src/shared/vehicles.js';
 import { FluidSimulation } from '../src/world/Fluids.js';
 import { RedstoneSimulation } from '../src/game/Redstone.js';
 import {
@@ -265,7 +269,7 @@ function makeSetWorld(solids) {
 const noInput = { isDown: () => false, isMouseDown: () => false };
 
 await test('block registry is complete and immutable', () => {
-  assert.equal(BLOCK_DEFS.length, 205);
+  assert.equal(BLOCK_DEFS.length, 207);
   assert.equal(getBlock(0).key, 'air');
   assert.equal(getBlock(1).key, 'stone');
   assert.equal(getBlock(999).key, 'air');
@@ -922,7 +926,7 @@ await test('emissive blocks bake block light into the mesh', () => {
 });
 
 await test('decorative blocks use rectangular, non-cube geometry', () => {
-  assert.equal(TEXTURE_COUNT, 117);
+  assert.equal(TEXTURE_COUNT, 119);
   for (const name of ['bed_top', 'bed_side', 'torch_stick', 'torch_flame', 'oak_fence',
     'door_bottom', 'door_top', 'lever_off', 'button_off', 'plate_off', 'wire_off',
     'repeater_off', 'piston_side', 'lamp_off', 'redstone_block', 'redstone_ore']) {
@@ -1366,16 +1370,19 @@ await test('dragon hunts the player, resists blunt weapons and respawns later', 
   assert.ok(manager.bossRespawnAt > manager.time, 'defeated boss gets a respawn delay');
 });
 
-await test('every creature drops a spawn egg that summons it', () => {
+await test('spawn eggs stay in the creative catalog and never drop in survival', () => {
+  const eggIds = new Set();
   for (const key of Object.keys(MOBS)) {
     const id = getSpawnEggId(key);
-    assert.ok(id, `${key} needs a spawn egg`);
+    assert.ok(id, `${key} needs a creative spawn egg`);
     const item = getItem(id);
     assert.equal(item.use, 'spawn_egg');
     assert.equal(item.spawn, key);
+    assert.equal(item.creativeOnly, true);
+    assert.equal(isCreativeOnlyItem(id), true);
+    eggIds.add(id);
   }
 
-  const eggId = getSpawnEggId('cow');
   const drops = [];
   const manager = new EntityManager({
     scene: { add() {} },
@@ -1385,13 +1392,14 @@ await test('every creature drops a spawn egg that summons it', () => {
   });
   const cow = manager.spawnMob('cow', 0.5, 6.02, 0.5);
   manager.attack(cow, 999, { position: { x: 0, y: 6, z: 0 }, creative: false, dead: false });
+  assert.ok(drops.length > 0, 'a killed cow still drops its usual meat and leather');
   assert.ok(
-    drops.some(([id, count]) => id === eggId && count === 1),
-    'a killed cow must drop exactly one cow egg',
+    drops.every(([id]) => !eggIds.has(id)),
+    'no mob kill may hand out a spawn egg',
   );
 });
 
-await test('using a spawn egg summons its creature', async () => {
+await test('creative spawn eggs summon creatures without spending the item', async () => {
   globalThis.location ??= { search: '' };
   const { Game } = await import('../src/game/Game.js');
   const item = getItem(getSpawnEggId('cow'));
@@ -1409,7 +1417,7 @@ await test('using a spawn egg summons its creature', async () => {
         return { name: MOBS[type].name };
       },
     },
-    isCreative: () => false,
+    isCreative: () => true,
     inventory: { consumeSelected(count) { consumed += count; } },
     audio: { playClick() {} },
     hud: { toast() {} },
@@ -1420,7 +1428,10 @@ await test('using a spawn egg summons its creature', async () => {
   assert.equal(spawned.length, 1);
   assert.equal(spawned[0].type, 'cow');
   assert.equal(spawned[0].y, 6.02);
-  assert.equal(consumed, 1);
+  assert.equal(consumed, 0);
+  fakeGame.isCreative = () => false;
+  assert.equal(Game.prototype.useSpawnEgg.call(fakeGame, item, null), false, 'survival cannot use spawn eggs');
+  assert.equal(spawned.length, 1);
 });
 
 await test('hostile monsters burn in daylight but not at night, underground or in other dimensions', () => {
@@ -1449,7 +1460,7 @@ await test('hostile monsters burn in daylight but not at night, underground or i
   };
   manager.update(1 / 60, player, { day: true });
   assert.ok(!manager.entities.includes(zombie), 'a burned mob is removed like any other kill');
-  assert.ok(drops.some(([id]) => id === getSpawnEggId('zombie')), 'sunlight kills still drop eggs');
+  assert.ok(drops.every(([id]) => getSpawnEggId('zombie') !== id), 'sunlight kills never drop eggs');
 });
 
 await test('a roof shields monsters from sunlight', () => {
@@ -1697,7 +1708,7 @@ await test('beached aquatic mobs suffocate while fish in water survive', () => {
   const player = { position: { x: 4, y: 6, z: 4 }, creative: false, dead: false };
   for (let i = 0; i < 180; i++) dry.update(1 / 30, player, { day: true });
   assert.equal(stranded.dead, true, 'a fish stuck on land must die');
-  assert.ok(drops.some(([id]) => id === getSpawnEggId('fish')), 'suffocated fish drop their egg');
+  assert.ok(drops.every(([id]) => getSpawnEggId('fish') !== id), 'suffocated fish drop no egg');
 
   const waterWorld = makeWaterWorld();
   const wet = new EntityManager({ scene: { add() {} }, world: waterWorld, drops: null, seed: 9 });
@@ -1754,7 +1765,7 @@ await test('aquatic spawn eggs place mobs in water or on the bank', async () => 
         return { name: MOBS[type].name };
       },
     },
-    isCreative: () => false,
+    isCreative: () => true,
     inventory: { consumeSelected(count) { consumed += count; } },
     audio: { playClick() {} },
     hud: { toast() {} },
@@ -1776,7 +1787,7 @@ await test('aquatic spawn eggs place mobs in water or on the bank', async () => 
     { x: 12, y: SEA_LEVEL - 6, z: 0, id: 1, normal: { y: 1 } },
   ), true);
   assert.equal(spawned[1].y, SEA_LEVEL - 6 + 1.02, 'fish can also be placed on a bank');
-  assert.equal(consumed, 2);
+  assert.equal(consumed, 0, 'creative spawning is free');
 });
 
 await test('fluids flow downwards and spread sideways', () => {
@@ -3219,6 +3230,130 @@ await test('crafted compass, clock and map report useful information', async () 
   hud.showMap(20);
   assert.ok(classes.has('map-open'));
   clearTimeout(hud.mapTimer);
+});
+
+await test('boats, chest boats, minecarts and rails have items, textures and recipes', async () => {
+  globalThis.location ??= { search: '' };
+  const { Game } = await import('../src/game/Game.js');
+  for (const [id, key, name] of [
+    [ITEM_IDS.BOAT, 'boat', 'Лодка'],
+    [ITEM_IDS.CHEST_BOAT, 'chest_boat', 'Лодка с сундуком'],
+    [ITEM_IDS.MINECART, 'minecart', 'Вагонетка'],
+  ]) {
+    assert.equal(getItem(id)?.key, key);
+    assert.equal(getItem(id)?.name, name);
+    assert.equal(getItem(id)?.use, 'vehicle');
+    assert.equal(getItem(id)?.vehicle, key);
+    assert.ok(createItemStack(id)?.id === id);
+  }
+
+  for (const [id, axis, key] of [[206, 'z', 'rail_ns'], [207, 'x', 'rail_ew']]) {
+    const block = getBlock(id);
+    assert.equal(block.key, key);
+    assert.equal(getRailAxis(id), axis);
+    assert.equal(block.solid, false);
+    assert.equal(block.rail, true);
+    assert.ok(TILE[key] < TEXTURE_COUNT);
+  }
+  assert.equal(getRailId('x'), 207);
+  assert.equal(getRailId('z'), 206);
+
+  assert.equal(findRecipe([5, null, 5, 5, 5, 5, null, null, null], 3)?.result.id, ITEM_IDS.BOAT);
+  assert.equal(findRecipe([200, ITEM_IDS.BOAT, null, null], 2)?.result.id, ITEM_IDS.CHEST_BOAT);
+  assert.equal(findRecipe([403, null, 403, 403, 403, 403, null, null, null], 3)?.result.id, ITEM_IDS.MINECART);
+  const rails = findRecipe(
+    [403, null, 403, 403, 400, 403, 403, null, 403], 3,
+  );
+  assert.equal(rails?.result.id, 206);
+  assert.equal(rails?.result.count, 16);
+
+  const placement = { x: 1, y: 5, z: 2, normal: { x: 0, y: 1, z: 0 } };
+  const facing = (yaw) => Game.prototype.resolvePlacement.call({ player: { yaw } }, placement, 206)[0].id;
+  assert.equal(facing(0), 206, 'looking north lays rails along Z');
+  assert.equal(facing(-Math.PI / 2), 207, 'looking east lays rails along X');
+});
+
+await test('survival inventories, saves and containers discard spawn eggs', async () => {
+  const egg = getSpawnEggId('cow');
+  assert.equal(isCreativeOnlyItem(egg), true);
+
+  const survival = new Inventory();
+  assert.equal(survival.add(egg, 3), 3);
+  assert.equal(survival.addStack({ id: egg, count: 2 })?.id, egg);
+  assert.ok(survival.slots.every((stack) => stack === null), 'drops cannot enter survival');
+  survival.deserialize({ slots: [{ id: egg, count: 4 }], selected: 0 });
+  assert.ok(survival.slots.every((stack) => stack === null), 'old saves lose spawn eggs');
+
+  const creative = Inventory.fromSerialized({ slots: [{ id: egg, count: 4 }] }, { creative: true });
+  assert.equal(creative.selectedStack?.id, egg, 'creative keeps its catalog items');
+  assert.equal(creative.selectedStack?.count, 4);
+
+  const chests = new ContainerStorage();
+  chests.deserialize([{
+    x: 1, y: 2, z: 3,
+    items: [{ slot: 0, stack: { id: egg, count: 1 } }, { slot: 1, stack: { id: 400, count: 3 } }],
+  }]);
+  const slots = chests.slotsAt(1, 2, 3);
+  assert.equal(slots[0], null, 'survival chests ignore saved spawn eggs');
+  assert.equal(slots[1]?.id, 400);
+
+  const creativeChests = new ContainerStorage({ creative: true });
+  creativeChests.deserialize([{
+    x: 1, y: 2, z: 3,
+    items: [{ slot: 0, stack: { id: egg, count: 1 } }],
+  }]);
+  assert.equal(creativeChests.slotsAt(1, 2, 3)[0]?.id, egg);
+});
+
+await test('boats float, carry cargo and minecarts follow rails', () => {
+  const world = makeWaterWorld();
+  const player = { position: { x: 200, y: 70, z: 200 }, creative: false, dead: false };
+  const drops = [];
+  const manager = new EntityManager({
+    scene: { add() {} },
+    world,
+    drops: { spawn(...args) { drops.push(args); } },
+    seed: 11,
+  });
+
+  assert.equal(VEHICLES.boat.buoyant, true);
+  assert.equal(VEHICLES.chest_boat.storage, CHEST_SLOTS);
+  assert.equal(VEHICLES.minecart.rail, true);
+
+  const boat = manager.spawnVehicle('boat', 2.5, SEA_LEVEL, 0.5);
+  for (let i = 0; i < 60; i++) boat.update(1 / 30, world, player, manager);
+  assert.equal(boat.inWater, true, 'a boat settles on the river');
+  assert.ok(boat.position.y > SEA_LEVEL - 0.8 && boat.position.y < SEA_LEVEL + 0.2);
+  boat.yaw = Math.PI;
+  for (let i = 0; i < 30; i++) boat.rideUpdate(1 / 30, world, { forward: 1, strafe: 0 });
+  assert.ok(boat.position.z > 1.3, `a steered boat moves forward (z=${boat.position.z})`);
+
+  const cargo = manager.spawnVehicle('chest_boat', 3.5, SEA_LEVEL, 2.5);
+  cargo.storage[0] = { id: ITEM_IDS.STICK, count: 3 };
+  const restored = new EntityManager({ scene: { add() {} }, world, drops: null, seed: 11 });
+  restored.load([cargo.serialize()], cargo.position, player);
+  assert.equal(restored.entities[0]?.type, 'chest_boat');
+  assert.equal(restored.entities[0]?.storage[0]?.id, ITEM_IDS.STICK);
+  manager.attack(cargo, 999, player);
+  assert.ok(drops.some(([id]) => id === ITEM_IDS.CHEST_BOAT), 'a broken chest boat drops itself');
+  assert.ok(drops.some(([id, count]) => id === ITEM_IDS.STICK && count === 3), 'and spills its cargo');
+
+  const railWorld = {
+    getBlock(x, y, z) {
+      if (z === 0 && y === 5 && x >= 0 && x <= 4) return getRailId('x');
+      return y <= 4 ? 1 : 0;
+    },
+    isSolidAt(x, y, z) { return this.getBlock(x, y, z) !== 0; },
+    isChunkLoadedAt() { return true; },
+  };
+  const cart = manager.spawnVehicle('minecart', 1.5, 5.06, 0.5);
+  cart.yaw = -Math.PI / 2;
+  for (let i = 0; i < 30; i++) cart.rideUpdate(1 / 30, railWorld, { forward: 1, strafe: 0 });
+  assert.ok(cart.position.x > 2.5, `a pushed cart rolls along the rail (x=${cart.position.x})`);
+  assert.ok(Math.abs(cart.position.z - 0.5) < 0.2, 'the cart stays centred on the track');
+  for (let i = 0; i < 60; i++) cart.rideUpdate(1 / 30, railWorld, { forward: 1, strafe: 0 });
+  assert.ok(cart.position.x <= 5, 'a cart stops at the end of the rails');
+  assert.ok(cart.position.x >= 4, 'a cart still reaches the last rail');
 });
 
 console.log(`\n${results.length - failed}/${results.length} tests passed.`);

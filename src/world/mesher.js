@@ -437,6 +437,11 @@ function emitRepeater(bucket, x, y, z, block, sky, light) {
   }
 }
 
+/** Rails sit as a thin slab so carts roll along the floor of the block. */
+function emitRailShape(bucket, x, y, z, block, sky, light) {
+  emitBox(bucket, [x + 0.02, y, z + 0.02, x + 0.98, y + 0.125, z + 0.98], block.faceTiles, sky, light);
+}
+
 function emitCustom(bucket, padded, x, y, z, block, lightMap, tops) {
   const sky = computeSky(tops, x, z, y + 1);
   const light = lightAtIndex(lightMap, x, y, z);
@@ -449,6 +454,7 @@ function emitCustom(bucket, padded, x, y, z, block, lightMap, tops) {
   else if (block.plate) emitPlate(bucket, x, y, z, block, sky, light);
   else if (block.wire) emitWire(bucket, x, y, z, block, sky, light);
   else if (block.repeater) emitRepeater(bucket, x, y, z, block, sky, light);
+  else if (block.rail) emitRailShape(bucket, x, y, z, block, sky, light);
   else emitBox(bucket, [x, y, z, x + 1, y + 1, z + 1], block.faceTiles, sky, light);
 }
 

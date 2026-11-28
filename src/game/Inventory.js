@@ -1,4 +1,6 @@
-import { getArmorInfo, getItem, getMaxStack, createItemStack } from '../shared/items.js';
+import {
+  getArmorInfo, getItem, getMaxStack, createItemStack, isCreativeOnlyItem,
+} from '../shared/items.js';
 
 export const INVENTORY_SIZE = 36;
 export const HOTBAR_SIZE = 9;
@@ -19,11 +21,18 @@ function withToolDurability(stack) {
 }
 
 export class Inventory {
-  constructor() {
+  constructor({ creative = false } = {}) {
     this.slots = new Array(INVENTORY_SIZE).fill(null);
     // Equipped armor in Minecraft order: head, chest, legs, feet.
     this.armor = new Array(4).fill(null);
     this.selected = 0;
+    // Creative-only items (spawn eggs) are rejected everywhere else, including
+    // old saves and LAN drops.
+    this.creative = creative;
+  }
+
+  accepts(id) {
+    return !isCreativeOnlyItem(id) || this.creative === true;
   }
 
   get selectedStack() {
@@ -36,7 +45,7 @@ export class Inventory {
 
   add(id, count = 1, durability = undefined) {
     const item = getItem(id);
-    if (!item) return count;
+    if (!item || !this.accepts(id)) return count;
     let remaining = count;
     const maxStack = getMaxStack(id);
 
@@ -68,7 +77,7 @@ export class Inventory {
   addStack(stack) {
     if (!stack) return null;
     const item = getItem(stack.id);
-    if (!item) return stack;
+    if (!item || !this.accepts(stack.id)) return stack;
     let remaining = stack.count;
     const maxStack = getMaxStack(stack.id);
     if (maxStack > 1) {
@@ -94,7 +103,7 @@ export class Inventory {
   addStackToRange(stack, start, end, skip = -1) {
     if (!stack) return null;
     const item = getItem(stack.id);
-    if (!item) return stack;
+    if (!item || !this.accepts(stack.id)) return stack;
     let remaining = stack.count;
     const maxStack = getMaxStack(stack.id);
     const from = Math.max(0, start);
@@ -235,13 +244,14 @@ export class Inventory {
     };
   }
 
-  deserialize(data) {
+  deserialize(data, { creative = this.creative } = {}) {
     if (!data) return;
+    this.creative = creative;
     const slots = Array.isArray(data.slots) ? data.slots : [];
     this.slots = new Array(INVENTORY_SIZE).fill(null);
     for (let i = 0; i < Math.min(INVENTORY_SIZE, slots.length); i++) {
       const slot = slots[i];
-      if (slot && getItem(slot.id)) {
+      if (slot && getItem(slot.id) && this.accepts(slot.id)) {
         this.slots[i] = withToolDurability({
           id: slot.id,
           count: Math.max(1, Math.min(getMaxStack(slot.id), slot.count || 1)),
@@ -253,7 +263,7 @@ export class Inventory {
     this.armor = new Array(4).fill(null);
     for (let i = 0; i < Math.min(4, armor.length); i++) {
       const stack = armor[i];
-      if (!stack || !getItem(stack.id)) continue;
+      if (!stack || !getItem(stack.id) || !this.accepts(stack.id)) continue;
       this.armor[i] = withToolDurability({
         id: stack.id,
         count: 1,
@@ -285,14 +295,14 @@ export class Inventory {
     this.selected = 0;
   }
 
-  static fromSerialized(data) {
-    const inventory = new Inventory();
-    inventory.deserialize(data);
+  static fromSerialized(data, options = {}) {
+    const inventory = new Inventory(options);
+    inventory.deserialize(data, options);
     return inventory;
   }
 
   static createCreative() {
-    const inventory = new Inventory();
+    const inventory = new Inventory({ creative: true });
     inventory.fillCreativeKit();
     return inventory;
   }

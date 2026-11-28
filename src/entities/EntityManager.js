@@ -10,7 +10,7 @@ import {
 import { HORIZONTAL_OFFSETS, decodeState } from '../shared/blocks.js';
 import { dimensionAt, nearbyVillages, END_ORIGIN, NETHER_ORIGIN } from '../world/generator.js';
 import { PLAYER_HEIGHT, PLAYER_WIDTH, SEA_LEVEL, WORLD_HEIGHT } from '../shared/constants.js';
-import { getSpawnEggId } from '../shared/items.js';
+import { VEHICLES } from '../shared/vehicles.js';
 import { waterSurfaceAt } from '../shared/water.js';
 import { ANIMAL_TIMING, animalDiet } from '../shared/animalFoods.js';
 
@@ -75,6 +75,13 @@ export class EntityManager {
     return this.add(entity);
   }
 
+  /** Places a boat, chest boat or minecart as a rideable world entity. */
+  spawnVehicle(type, x, y, z, options = {}) {
+    const def = VEHICLES[type];
+    if (!def) return null;
+    return this.add(new Entity(def, { x, y, z }, options));
+  }
+
   update(dt, player, { timeOfDay = 0, creative = false, day = true } = {}) {
     this.player = player;
     this.day = day;
@@ -103,7 +110,7 @@ export class EntityManager {
         continue;
       }
       entity.update(dt, this.world, player, this);
-      this.updateStranding(entity, dt);
+      if (!entity.vehicle) this.updateStranding(entity, dt);
     }
 
     // Creatures share the same space: separate overlapping bodies after every
@@ -148,9 +155,12 @@ export class EntityManager {
       if (entity.baby) continue;
       this.drops.spawn(stack.id, stack.count, x, y, z);
     }
-    // Every creature yields the egg that can summon it again.
-    const eggId = getSpawnEggId(entity.type);
-    if (eggId !== null) this.drops.spawn(eggId, 1, x, y, z);
+    // A chest boat spills its cargo when it is broken, just like a chest.
+    if (Array.isArray(entity.storage)) {
+      for (const stack of entity.storage) {
+        if (stack) this.drops.spawn(stack.id, stack.count, x, y, z);
+      }
+    }
   }
 
   /**
@@ -819,11 +829,21 @@ export class EntityManager {
     this.clear();
     if (!Array.isArray(list)) return;
     for (const data of list) {
-      const mob = MOBS[data?.type];
+      const vehicle = VEHICLES[data?.type];
+      const mob = vehicle ?? MOBS[data?.type];
       if (!mob) continue;
       if (!Number.isFinite(Number(data.x)) || !Number.isFinite(Number(data.y))) continue;
       const distance = Math.hypot(Number(data.x) - playerPosition.x, Number(data.z) - playerPosition.z);
       if (distance > 110) continue;
+      if (vehicle) {
+        this.spawnVehicle(vehicle.key, Number(data.x), Number(data.y), Number(data.z), {
+          id: data.id,
+          yaw: finite(data.yaw, 0),
+          health: finite(data.health, vehicle.health),
+          storage: Array.isArray(data.storage) ? data.storage : null,
+        });
+        continue;
+      }
       const baby = Boolean(data.baby);
       this.spawnMob(mob.key, Number(data.x), Number(data.y), Number(data.z), {
         yaw: finite(data.yaw, 0),

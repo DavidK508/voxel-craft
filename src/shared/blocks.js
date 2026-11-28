@@ -6,6 +6,15 @@ export const AIR = 0;
 
 /** Free block id for dynamite; primed copies of it explode in Game. */
 export const TNT_BLOCK = 205;
+/** Rails use two ids so the saved world keeps its one-byte block encoding. */
+export const RAIL_NS_BLOCK = 206;
+export const RAIL_EW_BLOCK = 207;
+export const getRailId = (axis) => (axis === 'x' ? RAIL_EW_BLOCK : RAIL_NS_BLOCK);
+export function getRailAxis(id) {
+  if (id === RAIL_EW_BLOCK) return 'x';
+  if (id === RAIL_NS_BLOCK) return 'z';
+  return null;
+}
 
 const all = (tile) => [tile, tile, tile, tile, tile, tile];
 const topBottomSide = (top, bottom, side) => [top, bottom, side, side, side, side];
@@ -558,6 +567,23 @@ const defs = [
     id: TNT_BLOCK, key: 'tnt', name: 'Динамит', hardness: 0.5,
     faceTiles: all(TILE.tnt), drops: [{ id: TNT_BLOCK, count: 1 }],
     mergeSides: false,
+  },
+
+  // --- Transport -----------------------------------------------------------
+  // Rails are thin, non-solid tracks; minecarts snap to their axis.
+  {
+    id: RAIL_NS_BLOCK, key: 'rail_ns', name: 'Рельсы (север — юг)', hardness: 0.7, tool: 'pickaxe',
+    faceTiles: all(TILE.rail_ns), drops: [{ id: RAIL_NS_BLOCK, count: 1 }],
+    solid: false, opaque: false, cutout: true, skyTransparent: true,
+    renderLayer: 'cutout', mergeSides: false, customShape: true,
+    rail: true, axis: 'z', itemId: RAIL_NS_BLOCK,
+  },
+  {
+    id: RAIL_EW_BLOCK, key: 'rail_ew', name: 'Рельсы (запад — восток)', hardness: 0.7, tool: 'pickaxe',
+    faceTiles: all(TILE.rail_ew), drops: [{ id: RAIL_EW_BLOCK, count: 1 }],
+    solid: false, opaque: false, cutout: true, skyTransparent: true,
+    renderLayer: 'cutout', mergeSides: false, customShape: true,
+    rail: true, axis: 'x', itemId: RAIL_EW_BLOCK,
   },
 ];
 

@@ -122,6 +122,9 @@ export const TEXTURE_NAMES = [
   'dead_bush',
   // Explosives: dynamite block used by primed TNT.
   'tnt',
+  // Transport: slender iron rails with wooden ties, one tile per axis.
+  'rail_ns',
+  'rail_ew',
 ];
 
 export const TILE = Object.freeze(

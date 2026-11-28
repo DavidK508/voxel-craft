@@ -139,6 +139,20 @@ export const RECIPES = Object.freeze([
   { id: 'hay_block', pattern: ['WWW', 'WWW', 'WWW'], key: { W: 441 }, result: { id: 60, count: 1 } },
   { id: 'bricks', pattern: ['CC', 'CC'], key: { C: 24 }, result: { id: 23, count: 1 } },
   { id: 'wool_from_string', pattern: ['SS', 'SS'], key: { S: 423 }, result: { id: 42, count: 1 } },
+  // Transport: classic plank boat, minecart, rails and a boat that carries a chest.
+  { id: 'boat', pattern: ['P P', 'PPP'], key: { P: 5 }, result: { id: ITEM_IDS.BOAT, count: 1 } },
+  {
+    id: 'chest_boat',
+    shapeless: [{ any: [ITEM_IDS.BOAT] }, { any: [200] }],
+    result: { id: ITEM_IDS.CHEST_BOAT, count: 1 },
+  },
+  { id: 'minecart', pattern: ['I I', 'III'], key: { I: ITEM_IDS.IRON_INGOT }, result: { id: ITEM_IDS.MINECART, count: 1 } },
+  {
+    id: 'rail',
+    pattern: ['I I', 'ISI', 'I I'],
+    key: { I: ITEM_IDS.IRON_INGOT, S: ITEM_IDS.STICK },
+    result: { id: 206, count: 16 },
+  },
   // Dynamite: five gunpowder and four sand in a checkerboard.
   { id: 'tnt', pattern: ['GSG', 'SGS', 'GSG'], key: { G: ITEM_IDS.GUNPOWDER, S: 8 }, result: { id: 205, count: 1 } },
   // A bed is three wool above three planks, just like Minecraft.

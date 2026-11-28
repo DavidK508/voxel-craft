@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { decodeState, getBlock } from '../shared/blocks.js';
+import { decodeState, getBlock, getRailAxis } from '../shared/blocks.js';
+import { getItem, getMaxStack } from '../shared/items.js';
 import { SEA_LEVEL } from '../shared/constants.js';
 import { ANIMAL_TIMING, animalDiet } from '../shared/animalFoods.js';
 import { isInWater, isWaterBlock, waterSurfaceAt } from '../shared/water.js';
@@ -36,6 +37,23 @@ export class Entity {
     this.kind = mob.kind;
     this.isBoss = mob.kind === 'boss';
     this.hostile = mob.kind === 'hostile' || this.isBoss;
+    this.vehicle = !!mob.vehicle;
+    this.buoyant = !!mob.buoyant;
+    this.railVehicle = !!mob.rail;
+    this.storage = Number.isInteger(mob.storage)
+      ? new Array(mob.storage).fill(null)
+      : null;
+    if (this.storage && Array.isArray(options.storage)) {
+      for (let i = 0; i < Math.min(this.storage.length, options.storage.length); i++) {
+        const stack = options.storage[i];
+        if (!stack || !getItem(stack.id)) continue;
+        this.storage[i] = {
+          id: stack.id,
+          count: Math.max(1, Math.min(getMaxStack(stack.id), Number(stack.count) || 1)),
+          ...(Number.isFinite(stack.durability) ? { durability: stack.durability } : {}),
+        };
+      }
+    }
     this.width = mob.width;
     this.height = mob.height;
     this.flying = !!mob.flying;
@@ -120,7 +138,7 @@ export class Entity {
         for (let bx = minX; bx <= maxX; bx++) {
           const id = world.getBlock(bx, by, bz);
           // Aquatic mobs swim through water but are still stopped by solids/lava.
-          if (this.aquatic && isWaterBlock(id)) continue;
+          if ((this.aquatic || this.buoyant) && isWaterBlock(id)) continue;
           const block = getBlock(id);
           if (block?.solid === true) return true;
           // Fluid blocks (water/lava) are treated as solid for entity collision,
@@ -267,6 +285,12 @@ export class Entity {
     // Keep the world handy for the fluid-ground check below; without this the
     // entity would treat the water surface as solid ground.
     this.world = world;
+    // Vehicles have no animal AI: idle boats float and minecarts settle on rails.
+    if (this.vehicle && !this.ridden) {
+      this.updateVehicle(dt, world, null);
+      this.syncModel(dt);
+      return;
+    }
     this.time += dt;
     this.attackCooldown = Math.max(0, this.attackCooldown - dt);
     this.hurtTime = Math.max(0, this.hurtTime - dt);
@@ -670,12 +694,123 @@ export class Entity {
     this.velocity.y = Math.max(-9, Math.min(5, this.velocity.y));
   }
 
+  /** Finds a rail block at (x, z), allowing the cart to sit on top of it. */
+  railAt(world, bx, bz) {
+    const feet = Math.floor(this.position.y);
+    for (const y of [feet, feet - 1, feet + 1]) {
+      const axis = getRailAxis(world.getBlock(bx, y, bz));
+      if (axis) return { axis, y };
+    }
+    return null;
+  }
+
+  /**
+   * Drives a boat or minecart. Idle vehicles coast to a stop; ridden ones take
+   * the same forward/strafe input as a saddle. Boats ignore water collision and
+   * follow the surface, while carts snap to the nearest rail axis.
+   */
+  updateVehicle(dt, world, controls = null) {
+    if (!world?.getBlock || this.dead) return;
+    this.time += dt;
+    this.hurtTime = Math.max(0, this.hurtTime - dt);
+
+    const f = Math.max(-1, Math.min(1, controls?.forward ?? 0));
+    const s = Math.max(-1, Math.min(1, controls?.strafe ?? 0));
+    const fx = -Math.sin(this.yaw);
+    const fz = -Math.cos(this.yaw);
+    const rx = Math.cos(this.yaw);
+    const rz = -Math.sin(this.yaw);
+    let mx = fx * f + rx * s;
+    let mz = fz * f + rz * s;
+    const magnitude = Math.hypot(mx, mz);
+    if (magnitude > 1) {
+      mx /= magnitude;
+      mz /= magnitude;
+    }
+    const speed = this.mob.speed * 1.8;
+
+    if (this.buoyant) {
+      const surface = waterSurfaceAt(world, this.position.x, this.position.z);
+      const afloat = surface != null && this.position.y <= surface + 0.9;
+      if (afloat) {
+        const targetY = surface - this.height * 0.55;
+        this.velocity.y += (targetY - this.position.y) * Math.min(1, dt * 8);
+        this.velocity.y *= Math.max(0, 1 - dt * 5);
+        this.inWater = true;
+        this.onGround = true;
+      } else {
+        this.inWater = false;
+        this.onGround = false;
+        this.velocity.y -= GRAVITY * dt;
+      }
+      const damp = Math.min(1, dt * (afloat ? 9 : 4));
+      this.velocity.x += (mx * speed - this.velocity.x) * damp;
+      this.velocity.z += (mz * speed - this.velocity.z) * damp;
+      this.velocity.y = Math.max(-20, Math.min(5, this.velocity.y));
+      this.moveAxis(world, 1, this.velocity.y * dt);
+      this.moveAxis(world, 0, this.velocity.x * dt);
+      this.moveAxis(world, 2, this.velocity.z * dt);
+      return;
+    }
+
+    if (this.railVehicle) {
+      const bx = Math.floor(this.position.x);
+      const bz = Math.floor(this.position.z);
+      const rail = this.railAt(world, bx, bz);
+      if (rail) {
+        const axis = rail.axis;
+        const horizontal = axis === 'x';
+        const cross = horizontal ? 'z' : 'x';
+        const centre = (horizontal ? bz : bx) + 0.5;
+        this.position[cross] += (centre - this.position[cross]) * Math.min(1, dt * 14);
+        this.velocity[cross] = 0;
+        const along = controls
+          ? (horizontal
+            ? (Math.abs(fx) >= Math.abs(fz) ? Math.sign(fx) : 0)
+            : (Math.abs(fz) > Math.abs(fx) ? Math.sign(fz) : 0))
+          : 0;
+        const key = horizontal ? 'x' : 'z';
+        const desired = along * this.mob.speed * 1.6;
+        this.velocity[key] += (desired - this.velocity[key]) * Math.min(1, dt * 7);
+        const step = this.velocity[key] * dt;
+        const nextX = horizontal ? Math.floor(this.position.x + step + (step >= 0 ? 0.45 : -0.45)) : bx;
+        const nextZ = horizontal ? bz : Math.floor(this.position.z + step + (step >= 0 ? 0.45 : -0.45));
+        const nextRail = this.railAt(world, nextX, nextZ);
+        if (!nextRail || nextRail.axis !== axis) {
+          this.velocity[key] = 0;
+        } else {
+          this.moveAxis(world, horizontal ? 0 : 2, step);
+          this.position.y += (nextRail.y + 0.06 - this.position.y) * Math.min(1, dt * 12);
+        }
+        this.inWater = false;
+        this.onGround = true;
+        return;
+      }
+      this.velocity.x *= Math.max(0, 1 - dt * 4);
+      this.velocity.z *= Math.max(0, 1 - dt * 4);
+    } else {
+      this.velocity.x += (mx * speed - this.velocity.x) * Math.min(1, dt * 8);
+      this.velocity.z += (mz * speed - this.velocity.z) * Math.min(1, dt * 8);
+    }
+
+    this.velocity.y = Math.max(-20, this.velocity.y - GRAVITY * dt);
+    this.onGround = false;
+    this.moveAxis(world, 1, this.velocity.y * dt);
+    this.moveAxis(world, 0, this.velocity.x * dt);
+    this.moveAxis(world, 2, this.velocity.z * dt);
+  }
+
   /**
    * Player-driven movement for a saddled mount. The Game sets `yaw` from the
    * camera before calling this each frame.
    */
   rideUpdate(dt, world, { forward = 0, strafe = 0, jump = false } = {}) {
     if (this.dead) return;
+    if (this.vehicle) {
+      this.updateVehicle(dt, world, { forward, strafe, jump });
+      this.syncModel(dt);
+      return;
+    }
     this.time += dt;
     this.hurtTime = Math.max(0, this.hurtTime - dt);
 
@@ -955,6 +1090,9 @@ export class Entity {
       home: this.home ? { x: this.home.x, z: this.home.z } : null,
       bed: this.bed ? { x: this.bed.x, y: this.bed.y, z: this.bed.z } : null,
       sleeping: this.sleeping,
+      ...(this.storage
+        ? { storage: this.storage.map((stack) => (stack ? { ...stack } : null)) }
+        : {}),
     };
   }
 

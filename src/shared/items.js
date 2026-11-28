@@ -53,6 +53,10 @@ export const ITEM_IDS = Object.freeze({
   COMPASS: 484,
   CLOCK: 485,
   MAP: 486,
+  // Transport update: handheld vehicles (487+ keeps every older id intact).
+  BOAT: 487,
+  CHEST_BOAT: 488,
+  MINECART: 489,
   // Farming, stove and cooked-food items (520+ keeps old save ids intact).
   WOODEN_HOE: 520,
   STONE_HOE: 521,
@@ -312,9 +316,21 @@ const materialDefs = [
     id: ITEM_IDS.BOW, key: 'bow', name: 'Лук', stack: 1, icon: 'bow',
     tool: { type: 'bow', tier: 1, speed: 1, durability: 384 },
   },
+  {
+    id: ITEM_IDS.BOAT, key: 'boat', name: 'Лодка', stack: 16, icon: 'boat',
+    use: 'vehicle', vehicle: 'boat',
+  },
+  {
+    id: ITEM_IDS.CHEST_BOAT, key: 'chest_boat', name: 'Лодка с сундуком', stack: 16, icon: 'chest_boat',
+    use: 'vehicle', vehicle: 'chest_boat',
+  },
+  {
+    id: ITEM_IDS.MINECART, key: 'minecart', name: 'Вагонетка', stack: 16, icon: 'minecart',
+    use: 'vehicle', vehicle: 'minecart',
+  },
 ];
 
-/** One egg per creature. Killing any mob drops the egg that summons it again. */
+/** Spawn eggs belong to the creative catalog: survival never drops or uses them. */
 const SPAWN_EGG_DEFS = Object.freeze([
   ['cow', 'Яйцо коровы'],
   ['pig', 'Яйцо свиньи'],
@@ -352,6 +368,7 @@ SPAWN_EGG_DEFS.forEach(([spawn, name], index) => {
     stack: 16,
     icon: 'egg',
     use: 'spawn_egg',
+    creativeOnly: true,
     spawn,
   });
 });
@@ -359,6 +376,11 @@ SPAWN_EGG_DEFS.forEach(([spawn, name], index) => {
 /** Item id of the egg that summons `type`, or null for unknown creatures. */
 export function getSpawnEggId(type) {
   return spawnEggIds.get(type) ?? null;
+}
+
+/** Creative-only items cannot enter a survival inventory, save or container. */
+export function isCreativeOnlyItem(id) {
+  return getItem(id)?.creativeOnly === true;
 }
 
 const itemMap = new Map();

@@ -1,10 +1,11 @@
-import { getItem, getMaxStack } from '../shared/items.js';
+import { getItem, getMaxStack, isCreativeOnlyItem } from '../shared/items.js';
 import { CHEST_SLOTS } from '../shared/storage.js';
 
 const keyOf = (x, y, z) => `${x},${y},${z}`;
 
-function normalizeStack(stack) {
+function normalizeStack(stack, creative = false) {
   if (!stack || !getItem(stack.id)) return null;
+  if (isCreativeOnlyItem(stack.id) && !creative) return null;
   const count = Math.max(1, Math.min(getMaxStack(stack.id), Math.floor(Number(stack.count) || 1)));
   return {
     id: stack.id,
@@ -19,7 +20,8 @@ function normalizeStack(stack) {
  * simply serialise this map without a separate commit step.
  */
 export class ContainerStorage {
-  constructor() {
+  constructor({ creative = false } = {}) {
+    this.creative = creative;
     this.containers = new Map();
     // Chests that have already been stocked (or were placed by a player) keep
     // their marker even when empty, so village loot is never handed out twice.
@@ -67,7 +69,7 @@ export class ContainerStorage {
       const slots = this.containers.get(key) ?? new Array(CHEST_SLOTS).fill(null);
       const items = [];
       for (let index = 0; index < slots.length; index++) {
-        const stack = normalizeStack(slots[index]);
+        const stack = normalizeStack(slots[index], this.creative);
         if (stack) items.push({ slot: index, stack });
       }
       const looted = this.looted.has(key);
@@ -77,7 +79,8 @@ export class ContainerStorage {
     return result;
   }
 
-  deserialize(entries) {
+  deserialize(entries, { creative = this.creative } = {}) {
+    this.creative = creative;
     this.containers.clear();
     this.looted.clear();
     if (!Array.isArray(entries)) return;
@@ -90,7 +93,7 @@ export class ContainerStorage {
       const items = Array.isArray(entry.items) ? entry.items : [];
       for (const item of items) {
         const index = Math.floor(Number(item?.slot));
-        const stack = normalizeStack(item?.stack);
+        const stack = normalizeStack(item?.stack, this.creative);
         if (index >= 0 && index < CHEST_SLOTS && stack) slots[index] = stack;
       }
       const key = keyOf(x, y, z);

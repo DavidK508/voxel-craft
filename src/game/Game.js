@@ -16,6 +16,8 @@ import {
   getDoorId,
   getLeverId,
   getPistonId,
+  getRailAxis,
+  getRailId,
   getRepeaterId,
   getWallTorchId,
   TNT_BLOCK,
@@ -2189,7 +2191,7 @@ export class Game {
         this.timeOfDay = clamp(Number(loadedSave.time ?? 6000), 0, 24000);
         this.player = new Player(loadedSave.player ?? this.spawn);
         this.player.deserialize(loadedSave.player);
-        this.inventory = Inventory.fromSerialized(loadedSave.inventory);
+        this.inventory = Inventory.fromSerialized(loadedSave.inventory, { creative: this.isCreative() });
         if (this.net?.role === 'client' && this.isCreative() && this.inventory.isEmpty()) {
           this.inventory.fillCreativeKit();
         }
@@ -2211,7 +2213,7 @@ export class Game {
         this.inventory = this.isCreative() ? Inventory.createCreative() : new Inventory();
       }
       this.containers.clear();
-      if (loadedSave?.chests) this.containers.deserialize(loadedSave.chests);
+      if (loadedSave?.chests) this.containers.deserialize(loadedSave.chests, { creative: this.isCreative() });
       this.player.setCreative(this.isCreative());
       this.player.armorPoints = this.inventory.armorPoints();
       this.updatePlayerModelArmor();
@@ -3202,6 +3204,22 @@ export class Game {
       }
     }
 
+    if (!this.riding && !this.player.sneaking) {
+      const vehicle = this.entities?.pick(
+        this.player.eyePosition,
+        this.player.getDirection(),
+        4.5,
+      )?.entity;
+      if (vehicle?.vehicle) {
+        if (vehicle.storage) {
+          this.openInventory(2, { chest: true, slots: vehicle.storage });
+          return;
+        }
+        this.mount(vehicle);
+        return;
+      }
+    }
+
     const stack = this.inventory.selectedStack;
     if (!stack) return;
     const item = getItem(stack.id);
@@ -3247,6 +3265,10 @@ export class Game {
   useSpecialItem(item, target) {
     if (item.use === 'spawn_egg') {
       return this.useSpawnEgg(item, target);
+    }
+
+    if (item.use === 'vehicle') {
+      return this.placeVehicle(item.vehicle, target);
     }
 
     if (item.use === 'ignite') {
@@ -3334,7 +3356,7 @@ export class Game {
   /** Spawns the creature stored in an egg on the first free ground surface. */
   useSpawnEgg(item, target = null) {
     const mob = MOBS[item?.spawn];
-    if (!mob || !this.world || !this.entities) return false;
+    if (!mob || !this.world || !this.entities || !this.isCreative()) return false;
 
     let x;
     let z;
@@ -3379,6 +3401,51 @@ export class Game {
     if (!this.isCreative()) this.inventory.consumeSelected(1);
     this.audio?.playClick();
     this.hud?.toast(`${entity.name} призван`);
+    this.onInventoryChanged?.();
+    return true;
+  }
+
+  /** Places a held boat, chest boat or minecart in front of the player. */
+  placeVehicle(type, target) {
+    if (!this.entities || !this.world || !target) return false;
+    if (!['boat', 'chest_boat', 'minecart'].includes(type)) return false;
+
+    let x;
+    let y;
+    let z;
+    if (type === 'minecart') {
+      const axis = getRailAxis(target.id);
+      if (!axis) {
+        this.hud?.toast?.('Вагонетка ставится только на рельсы');
+        return false;
+      }
+      x = target.x + 0.5;
+      z = target.z + 0.5;
+      y = target.y + 0.06;
+    } else {
+      if (target.id !== 11) {
+        this.hud?.toast?.('Лодка ставится только на воду');
+        return false;
+      }
+      const surface = waterSurfaceAt(this.world, target.x + 0.5, target.z + 0.5);
+      if (surface == null) return false;
+      x = target.x + 0.5;
+      z = target.z + 0.5;
+      y = surface - 0.7 * 0.55;
+    }
+    if (!this.world.isChunkLoadedAt?.(x, z)) return false;
+    const occupied = this.entities.findAllNear(x, z, 1.5).some((entity) => (
+      Math.hypot(entity.position.x - x, entity.position.z - z) < 1.1
+    ));
+    if (occupied || Math.hypot(this.player?.position.x - x, this.player?.position.z - z) < 0.8) {
+      this.hud?.toast?.('Здесь уже стоит сущность');
+      return false;
+    }
+    const entity = this.entities.spawnVehicle(type, x, y, z);
+    if (!entity) return false;
+    if (!this.isCreative()) this.inventory.consumeSelected(1);
+    this.audio?.playClick();
+    this.hud?.toast?.(`${entity.name} поставлена · ПКМ — сесть`);
     this.onInventoryChanged?.();
     return true;
   }
@@ -3694,6 +3761,9 @@ export class Game {
     if (blockId === 63 && onWall) {
       return [{ x, y, z, id: getWallTorchId(wallFacing) }];
     }
+    if (getRailAxis(blockId)) {
+      return [{ x, y, z, id: getRailId(yawFacing % 2 === 0 ? 'z' : 'x') }];
+    }
     if (state?.type === 'bed') {
       const d = FACING_OFFSETS[yawFacing];
       return [
@@ -3803,7 +3873,7 @@ export class Game {
       if (!this.world.isChunkLoadedAt(part.x, part.z)) return;
       const existingId = this.world.getBlock(part.x, part.y, part.z);
       const existing = getBlock(existingId);
-      if (existingId !== 0 && !existing.fluid) return;
+      if (existingId !== 0 && !existing.fluid && !existing.rail) return;
       if (this.player.intersectsBlock(part.x, part.y, part.z)) {
         this.hud.toast('Здесь стоите вы');
         return;
