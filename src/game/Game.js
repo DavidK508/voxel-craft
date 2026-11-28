@@ -69,6 +69,7 @@ import { Ambience, ambienceModeFor } from '../render/Ambience.js';
 import { Rainbow } from '../render/Rainbow.js';
 import { Viewmodel } from '../render/Viewmodel.js';
 import { BlockParticles } from '../render/BlockParticles.js';
+import { MenuPanorama } from '../render/MenuPanorama.js';
 import { HUD } from '../ui/HUD.js';
 import { normalizeMapPoint } from '../ui/minimap.js';
 import { InventoryUI } from '../ui/InventoryUI.js';
@@ -374,6 +375,7 @@ export class Game {
     this.loadingTitle = document.querySelector('.loading-title');
     this.loadingProgress = $('loading-progress');
     this.loadingStatus = $('loading-status');
+    this.menuPanorama = new MenuPanorama($('menu-panorama'));
 
     this.bindEvents();
     this.syncSettingsInputs();
@@ -496,9 +498,18 @@ export class Game {
       this.selectHotbar((this.inventory.selected + direction + 9) % 9);
     };
 
-    const initAudio = () => this.audio.init();
+    const initAudio = () => {
+      this.audio.init();
+      this.syncMenuTheme();
+    };
     window.addEventListener('pointerdown', initAudio, { once: true });
     window.addEventListener('keydown', initAudio, { once: true });
+
+    // Every button gets the same dry click, just like the MC GUI. The audio
+    // manager collapses clicks that land within one frame of each other.
+    document.addEventListener('click', (event) => {
+      if (event.target?.closest?.('.mc-button, .world-row, .recipe-tab')) this.audio.playClick();
+    }, true);
 
     if (this.gameAPI?.onBeforeQuit) {
       this.gameAPI.onBeforeQuit(() => this.handleBeforeQuit());
@@ -530,6 +541,14 @@ export class Game {
   setState(state) {
     this.state = state;
     this.syncScreens();
+    this.syncMenuTheme();
+  }
+
+  /** Title music and the animated panorama only run while no world is open. */
+  syncMenuTheme() {
+    const menuState = ['menu', 'new-world', 'network', 'settings', 'character'].includes(this.state);
+    if (menuState && !this.world) this.audio?.startMenuTheme?.();
+    else this.audio?.stopMenuTheme?.();
   }
 
   isCreative() {
@@ -555,6 +574,8 @@ export class Game {
       this.screens.hud,
       !(inWorld && ['playing', 'inventory', 'trade', 'paused', 'settings', 'dead'].includes(state)),
     );
+    if (menuVisible) this.menuPanorama?.start();
+    else this.menuPanorama?.stop();
   }
 
   updateCanvasSize() {
@@ -621,7 +642,7 @@ export class Game {
     if (!this.gameAPI?.getInfo) return;
     this.gameAPI.getInfo().then((info) => {
       const label = $('version-label');
-      if (label && info) label.textContent = `VoxelCraft ${info.version} · Electron ${info.electron}`;
+      if (label && info) label.textContent = `VoxelCraft ${info.version}`;
     }).catch(() => {});
   }
 

@@ -3403,6 +3403,52 @@ await test('right-clicking water places a boat even though building raycasts ski
   assert.match(toasts.at(-1), /Лодка поставлена/);
 });
 
+await test('title screen runs a pixel panorama and a quiet menu theme', async () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8');
+  const gameSource = readFileSync(new URL('../src/game/Game.js', import.meta.url), 'utf8');
+  const audioSource = readFileSync(new URL('../src/audio/AudioManager.js', import.meta.url), 'utf8');
+
+  assert.match(html, /<canvas id="menu-panorama"[^>]*>/, 'the menu has a panorama canvas');
+  assert.doesNotMatch(html, /Electron \+ Three\.js/, 'framework credits are hidden from players');
+  assert.match(css, /#menu-panorama\s*\{[^}]*image-rendering:\s*pixelated/);
+  assert.match(css, /\.controls-card\s*\{[^}]*display:\s*none/);
+  assert.match(gameSource, /new MenuPanorama\(\$\('menu-panorama'\)\)/);
+  assert.match(gameSource, /menuPanorama\?\.start\(\)/);
+  assert.match(gameSource, /syncMenuTheme\(\)/);
+  assert.match(gameSource, /label\.textContent = `VoxelCraft \$\{info\.version\}`/);
+  assert.match(audioSource, /startMenuTheme\(\)/);
+  assert.match(audioSource, /stopMenuTheme\(\)/);
+  assert.match(audioSource, /lastClickAt/, 'rapid GUI clicks are collapsed');
+
+  const {
+    PANORAMA_SCENES,
+    SCENE_DURATION,
+    SCENE_FADE,
+    sceneAt,
+    drawPanoramaFrame,
+  } = await import('../src/render/MenuPanorama.js');
+
+  assert.equal(PANORAMA_SCENES.length, 4, 'four biomes take turns in the panorama');
+  assert.equal(sceneAt(0).index, 0);
+  assert.equal(sceneAt(SCENE_DURATION).index, 1, 'the panorama advances a biome');
+  const fading = sceneAt(SCENE_DURATION - SCENE_FADE / 2);
+  assert.ok(fading.blend > 0 && fading.blend < 1, 'the next biome fades in gradually');
+
+  const rects = [];
+  const ctx = {
+    globalAlpha: 1,
+    fillStyle: '',
+    fillRect(...args) { rects.push(args); },
+  };
+  drawPanoramaFrame(ctx, 0, 480, 270);
+  assert.ok(rects.length > 100, 'a frame is a pixel landscape, not a flat gradient');
+  assert.equal(ctx.globalAlpha, 1, 'drawing restores the canvas alpha');
+  const beforeFade = rects.length;
+  drawPanoramaFrame(ctx, SCENE_DURATION - SCENE_FADE / 2, 480, 270);
+  assert.ok(rects.length > beforeFade * 1.5, 'a cross-fade draws both biomes');
+});
+
 console.log(`\n${results.length - failed}/${results.length} tests passed.`);
 if (failed > 0) {
   console.error(`${failed} test(s) failed.`);

@@ -4,6 +4,8 @@ export class AudioManager {
     this.master = null;
     this.volume = 0.65;
     this.noiseBuffer = null;
+    this.lastClickAt = 0;
+    this.menuThemeTimer = 0;
   }
 
   init() {
@@ -151,7 +153,43 @@ export class AudioManager {
   }
 
   playClick() {
+    // Several UI handlers can fire for one physical click; collapsing them
+    // keeps the menu crisp instead of producing a buzzing double sound.
+    const now = globalThis.performance?.now?.() ?? Date.now();
+    if (now - this.lastClickAt < 45) return;
+    this.lastClickAt = now;
     this.tone({ frequency: 520, duration: 0.035, gain: 0.03, type: 'square' });
+  }
+
+  /**
+   * Quiet, original chiptune phrase that loops while the title screen is up.
+   * It is synthesised on the fly so no external music assets are needed.
+   */
+  startMenuTheme() {
+    if (!this.ctx || !this.master || this.menuThemeTimer) return;
+    const phrase = () => {
+      const notes = [
+        [392.0, 0, 0.55], [493.88, 0.28, 0.5], [587.33, 0.56, 0.7],
+        [523.25, 1.1, 0.5], [440.0, 1.42, 0.55], [392.0, 1.76, 0.8],
+        [329.63, 2.4, 0.5], [392.0, 2.7, 0.55], [493.88, 3.0, 0.9],
+        [587.33, 3.8, 0.5], [659.25, 4.1, 0.55], [587.33, 4.45, 0.8],
+        [493.88, 5.1, 0.5], [440.0, 5.4, 0.55], [392.0, 5.75, 1.1],
+      ];
+      for (const [frequency, delay, duration] of notes) {
+        this.tone({ frequency, duration, gain: 0.014, type: 'triangle', delay });
+      }
+      for (const frequency of [130.81, 196.0, 261.63]) {
+        this.tone({ frequency, duration: 3.2, gain: 0.006, type: 'sine', delay: 0.1 });
+      }
+    };
+    phrase();
+    this.menuThemeTimer = globalThis.setInterval?.(phrase, 9000) ?? 0;
+  }
+
+  stopMenuTheme() {
+    if (!this.menuThemeTimer) return;
+    globalThis.clearInterval?.(this.menuThemeTimer);
+    this.menuThemeTimer = 0;
   }
 
   playSplash() {

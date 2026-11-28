@@ -2947,3 +2947,155 @@ h1, h2, h3, h4, p, label, small, kbd, output {
     grid-template-columns: 1fr;
   }
 }
+
+/* ---------- Session 28: living MC-style title screen ----------
+   The CSS landscape is replaced by a real pixel panorama that cross-fades
+   between four biomes. The rest of the title screen drops hints of a web app
+   (tagline, controls card, framework credit) so it reads like a shipped game. */
+
+#menu-panorama {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  background: #79a858;
+  image-rendering: pixelated;
+}
+
+.menu-screen {
+  background: #79a858;
+}
+
+.menu-screen::before,
+.menu-screen::after {
+  display: none !important;
+}
+
+.menu-vignette {
+  z-index: 1;
+  background: radial-gradient(circle, transparent 52%, rgba(0, 0, 0, 0.42) 100%);
+}
+
+.menu-content {
+  z-index: 2;
+}
+
+.logo-wrap {
+  margin-top: -2vh;
+}
+
+.logo {
+  font-size: clamp(42px, 6.6vw, 72px);
+  letter-spacing: 3px;
+  color: #fff;
+  -webkit-text-stroke: 2px #2b2b2b;
+  text-shadow: 4px 4px 0 #5c5c5c, 7px 7px 0 #1c1c1c;
+}
+
+.logo span {
+  color: #8bd448;
+  text-shadow: 4px 4px 0 #2f6b2a, 7px 7px 0 #1c1c1c;
+}
+
+.tagline {
+  display: none;
+}
+
+.menu-actions {
+  gap: 5px;
+}
+
+.menu-actions .mc-button {
+  min-height: 32px;
+  font-size: 14px;
+}
+
+.world-panel {
+  background: rgba(55, 55, 55, 0.9);
+}
+
+.menu-footer {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  justify-content: flex-start;
+  padding: 0 14px 10px;
+  border: 0;
+}
+
+.controls-card {
+  display: none;
+}
+
+.version-card {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: #fff;
+  font-size: 11px;
+  text-shadow: 2px 2px 0 #000;
+}
+
+.loading-screen {
+  background:
+    repeating-linear-gradient(0deg, #554127 0 8px, #5c472b 8px 16px),
+    #4a3821;
+}
+
+.loading-title {
+  color: #fff;
+  text-shadow: 2px 2px 0 #000;
+}
+
+.loading-hint {
+  color: #d8c8a8;
+  text-shadow: 1px 1px 0 #000;
+}
+
+/* The first-join banner becomes a plain carved slab, not a neon pop-up. */
+.welcome-inner {
+  padding: 3px;
+  border: 3px solid #373737;
+  border-radius: 0;
+  background: #8b8b8b;
+  box-shadow: inset 2px 2px 0 #fff, inset -2px -2px 0 #5f5f5f;
+}
+
+.welcome-inner::before,
+.welcome-inner::after {
+  display: none;
+}
+
+.welcome-content {
+  padding: 14px 18px;
+  background: #373737;
+}
+
+.welcome-title {
+  font-size: clamp(20px, 3vw, 28px);
+  letter-spacing: 0.08em;
+  color: #fff;
+  background: none;
+  filter: none;
+  text-shadow: 2px 2px 0 #000;
+  animation: none;
+}
+
+.welcome-subtitle {
+  color: #d7d7d7;
+  text-shadow: 1px 1px 0 #000;
+}
+
+.item-tooltip,
+.toast {
+  border: 2px solid #373737;
+  border-radius: 0;
+  background: #8b8b8b;
+  box-shadow: inset 2px 2px 0 #fff, inset -2px -2px 0 #5f5f5f;
+  color: #fff;
+  text-shadow: 1px 1px 0 #3f3f3f;
+}
