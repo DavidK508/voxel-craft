@@ -153,7 +153,7 @@ input {
 
 .logo-art {
   display: block;
-  width: min(520px, 82vw);
+  width: min(380px, 74vw);
   height: auto;
   image-rendering: pixelated;
   user-select: none;
@@ -2466,7 +2466,7 @@ h1, h2, h3, h4, p, label, small, kbd, output {
 }
 
 .logo-art {
-  width: min(540px, 86vw);
+  width: min(420px, 80vw);
 }
 
 .tagline {
@@ -2827,7 +2827,7 @@ h1, h2, h3, h4, p, label, small, kbd, output {
 }
 
 .logo-art {
-  width: min(560px, 88vw);
+  width: min(440px, 84vw);
 }
 
 .tagline {

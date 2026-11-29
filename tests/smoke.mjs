@@ -3087,19 +3087,26 @@ await test('Menus use the Minecraft inventory and title-screen layout', () => {
   assert.match(css, /\.minimap\.map-open\s*\{/);
 });
 
-await test('title screen uses the packaged pixel logo', () => {
+await test('title screen uses the user logo with a pixel badge alternate', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const css = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8');
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
   const svg = readFileSync(new URL('../build/logo.svg', import.meta.url), 'utf8');
+  const titlePng = readFileSync(new URL('../build/logo-title.png', import.meta.url));
 
-  assert.match(html, /<h1 class="logo">[\s\S]*?<img class="logo-art" src="\/build\/logo\.svg" alt="VoxelCraft"/);
+  assert.match(html, /<h1 class="logo">[\s\S]*?<img class="logo-art" src="\/build\/logo-title\.png" alt="VoxelCraft"/);
   assert.match(css, /\.logo-art\s*\{[^}]*image-rendering:\s*pixelated/);
+  assert.equal(titlePng.subarray(0, 8).toString('hex'), '89504e470d0a1a0a', 'the title logo is a real PNG export');
+
   assert.match(svg, /<title id="title">VoxelCraft<\/title>/);
-  assert.match(svg, /fill="#f4f1e2"/, 'VOXEL has a stone-white face');
-  assert.match(svg, /fill="#74c444"/, 'CRAFT has a grass-green face');
-  assert.match(svg, /<path d="M\d+ \d+h14v14h-14z/, 'letters are built from crisp pixel blocks');
-  assert.ok(pkg.build.files.includes('build/logo.svg'), 'the logo ships with the app');
+  assert.match(svg, /viewBox="0 0 640 210"/);
+  assert.match(svg, /<polygon points="78,28 142,62 78,96 14,62" fill="#68b83f"/, 'an isometric grass block badges the alternate wordmark');
+  assert.match(svg, /fill="#d8d6c8"/, 'VOXEL has a stone face');
+  assert.match(svg, /fill="#8bd64c"/, 'CRAFT has a grass-green face');
+  assert.match(svg, /<path d="M\d+ \d+h12v12h-12z/, 'alternate letters are built from crisp pixel blocks');
+  for (const file of ['build/logo-title.png', 'build/logo.svg', 'build/logo.png']) {
+    assert.ok(pkg.build.files.includes(file), `${file} ships with the app`);
+  }
 });
 
 await test('crafted compass, clock and map report useful information', async () => {

@@ -35,6 +35,7 @@
       "index.html",
       "build/logo.svg",
       "build/logo.png",
+      "build/logo-title.png",
       "src/**/*",
       "assets/models/**/*",
       "node_modules/three/build/three.module.js",
