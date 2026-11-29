@@ -3093,10 +3093,15 @@ await test('title screen uses the user logo with a pixel badge alternate', () =>
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
   const svg = readFileSync(new URL('../build/logo.svg', import.meta.url), 'utf8');
   const titlePng = readFileSync(new URL('../build/logo-title.png', import.meta.url));
+  const appIcon = readFileSync(new URL('../build/icon.png', import.meta.url));
 
   assert.match(html, /<h1 class="logo">[\s\S]*?<img class="logo-art" src="\/build\/logo-title\.png" alt="VoxelCraft"/);
   assert.match(css, /\.logo-art\s*\{[^}]*image-rendering:\s*pixelated/);
   assert.equal(titlePng.subarray(0, 8).toString('hex'), '89504e470d0a1a0a', 'the title logo is a real PNG export');
+  assert.equal(pkg.build.icon, 'build/icon.png');
+  assert.equal(appIcon.subarray(0, 8).toString('hex'), '89504e470d0a1a0a', 'the app icon is a PNG');
+  assert.equal(appIcon.readUInt32BE(16), 512, 'the app icon is square');
+  assert.equal(appIcon.readUInt32BE(20), 512, 'the app icon is square');
 
   assert.match(svg, /<title id="title">VoxelCraft<\/title>/);
   assert.match(svg, /viewBox="0 0 640 210"/);
