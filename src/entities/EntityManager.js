@@ -591,9 +591,15 @@ export class EntityManager {
   trySpawn(player, dimension, day) {
     // Aquatic life is handled separately by ensureAquaticLife() so schools
     // appear near the player instead of at a random distant water column.
+    const biome = this.world.getBiomeIdAt?.(
+      Math.floor(player.position.x),
+      Math.floor(player.position.z),
+    );
     const hostile = !day || dimension !== 'overworld';
     if (hostile && Math.random() < (dimension === 'overworld' ? 0.7 : 0.9)) {
-      const pool = hostilePool(dimension);
+      const pool = hostilePool(dimension).filter(
+        (mob) => !mob.biomes || mob.biomes.includes(biome),
+      );
       if (pool.length === 0) return;
       const mob = pool[Math.floor(Math.random() * pool.length)];
       const point = this.randomSpawnPoint(player, dimension, 20, 38);
@@ -620,10 +626,6 @@ export class EntityManager {
       return;
     }
     if (dimension !== 'overworld') return;
-    const biome = this.world.getBiomeIdAt?.(
-      Math.floor(player.position.x),
-      Math.floor(player.position.z),
-    );
     if (biome == null) return;
     const pool = spawnablePassive(biome);
     if (pool.length === 0) return;

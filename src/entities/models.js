@@ -441,6 +441,63 @@ const builders = {
     }
     return { group, legs, wings, head };
   },
+  slime() {
+    const group = new THREE.Group();
+    box(group, 0.9, 0.08, 0.9, 0x3d9c3c, 0, 0.06, 0);
+    box(group, 0.86, 0.72, 0.86, 0x58c452, 0, 0.44, 0);
+    box(group, 0.09, 0.12, 0.03, 0x101810, -0.18, 0.54, -0.44);
+    box(group, 0.09, 0.12, 0.03, 0x101810, 0.18, 0.54, -0.44);
+    box(group, 0.24, 0.05, 0.03, 0x2e7c34, 0, 0.33, -0.44);
+    return { group, legs: [], head: null };
+  },
+  witch() {
+    const group = new THREE.Group();
+    const legs = [];
+    legs.push(leg(group, -0.12, 0.72, 0, 0.16, 0.72, 0.18, 0x2b2133));
+    legs.push(leg(group, 0.12, 0.72, 0, 0.16, 0.72, 0.18, 0x2b2133));
+    box(group, 0.56, 0.74, 0.34, 0x4a2b63, 0, 1.08, 0);
+    box(group, 0.6, 0.08, 0.36, 0x2b1a33, 0, 0.78, 0);
+    const head = new THREE.Group();
+    head.position.set(0, 1.58, 0);
+    box(head, 0.42, 0.42, 0.42, 0x8fbf72);
+    box(head, 0.1, 0.08, 0.03, 0x1a1410, -0.11, 0.04, -0.22);
+    box(head, 0.1, 0.08, 0.03, 0x1a1410, 0.11, 0.04, -0.22);
+    box(head, 0.16, 0.04, 0.03, 0x6b8a4e, 0, -0.12, -0.22);
+    box(head, 0.62, 0.08, 0.62, 0x2b1a33, 0, 0.24, 0);
+    box(head, 0.32, 0.32, 0.32, 0x3a2348, 0, 0.4, 0);
+    box(head, 0.16, 0.3, 0.16, 0x3a2348, 0, 0.65, 0);
+    group.add(head);
+    const arms = [];
+    for (const side of [-1, 1]) {
+      const arm = new THREE.Group();
+      arm.position.set(side * 0.36, 1.36, 0);
+      box(arm, 0.14, 0.6, 0.16, 0x4a2b63, 0, -0.3, 0);
+      box(arm, 0.12, 0.16, 0.14, 0x8fbf72, 0, -0.66, 0);
+      group.add(arm);
+      arms.push(arm);
+    }
+    return { group, legs, arms, head };
+  },
+  ghast() {
+    const group = new THREE.Group();
+    box(group, 1.3, 1.18, 1.05, 0xe6e1d4, 0, 0.8, 0);
+    box(group, 0.13, 0.18, 0.04, 0x241d1d, -0.29, 0.95, -0.54);
+    box(group, 0.13, 0.18, 0.04, 0x241d1d, 0.29, 0.95, -0.54);
+    box(group, 0.2, 0.24, 0.04, 0x4a3b34, -0.29, 0.62, -0.54);
+    box(group, 0.2, 0.24, 0.04, 0x4a3b34, 0.29, 0.62, -0.54);
+    box(group, 0.16, 0.14, 0.04, 0x8c2f24, 0, 0.5, -0.54);
+    const tentacles = [];
+    for (let i = 0; i < 8; i++) {
+      const x = -0.52 + (i % 4) * 0.35;
+      const z = i < 4 ? -0.36 : 0.36;
+      const pivot = new THREE.Group();
+      pivot.position.set(x, 0.24, z);
+      box(pivot, 0.1, 0.45, 0.1, 0xd6d0c2, 0, -0.22, 0);
+      group.add(pivot);
+      tentacles.push(pivot);
+    }
+    return { group, legs: tentacles, head: null };
+  },
   fish() {
     const group = new THREE.Group();
     box(group, 0.28, 0.22, 0.52, 0x49a8c4, 0, 0.22, 0);
@@ -524,6 +581,7 @@ const MOB_WEAPONS = Object.freeze({
   wolf: 'fangs',
   enderman: 'claws',
   blaze: 'staff',
+  witch: 'staff',
 });
 
 function attachMobWeapon(model, key) {

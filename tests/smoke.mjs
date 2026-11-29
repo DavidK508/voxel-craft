@@ -61,10 +61,7 @@ import { CHEST_BLOCK, CHEST_SLOTS } from '../src/shared/storage.js';
 import { getBiomeInfo, biomeWeather } from '../src/shared/biomes.js';
 import { ANIMAL_TIMING, animalDiet } from '../src/shared/animalFoods.js';
 import { Weather } from '../src/render/Weather.js';
-import { Ambience, ambienceModeFor } from '../src/render/Ambience.js';
-import { Rainbow, RAINBOW_ANCHOR } from '../src/render/Rainbow.js';
 import { Viewmodel } from '../src/render/Viewmodel.js';
-import { BlockParticles, averageTileColor } from '../src/render/BlockParticles.js';
 import { HUD } from '../src/ui/HUD.js';
 import { ContainerStorage } from '../src/game/ContainerStorage.js';
 import { isInWater, waterSurfaceAt } from '../src/shared/water.js';
@@ -74,14 +71,18 @@ import { villageChestLoot } from '../src/shared/loot.js';
 import { SimplexNoise, NoiseField, mulberry32 } from '../src/shared/noise.js';
 import { Inventory } from '../src/game/Inventory.js';
 import { ItemDrops } from '../src/game/ItemDrops.js';
-import { offersForVillager, performTrade, countItem } from '../src/shared/trades.js';
+import {
+  offersForVillager,
+  performTrade,
+  countItem,
+  professionForVillager,
+  VILLAGER_PROFESSIONS,
+} from '../src/shared/trades.js';
 import {
   advanceTimeOfDay,
-  cycleDurations,
   DAY_TICKS,
   TICKS_PER_DAY,
   isDaytime,
-  normalizeDayMinutes,
 } from '../src/game/dayCycle.js';
 import {
   GAME_MODE_CREATIVE,
@@ -100,7 +101,14 @@ import {
   WorldGenerator,
 } from '../src/world/generator.js';
 import { buildPaddedVolume, meshChunk } from '../src/world/mesher.js';
-import { AQUATIC_MOBS, HOSTILE_MOBS, MOBS, passivePool, spawnablePassive } from '../src/entities/mobs.js';
+import {
+  AQUATIC_MOBS,
+  HOSTILE_MOBS,
+  MOBS,
+  hostilePool,
+  passivePool,
+  spawnablePassive,
+} from '../src/entities/mobs.js';
 import { Entity } from '../src/entities/Entity.js';
 import { EntityManager } from '../src/entities/EntityManager.js';
 import { VEHICLES } from '../src/shared/vehicles.js';
@@ -329,6 +337,11 @@ await test('Redstone states round-trip and craft', () => {
   assert.equal(findRecipe([449, 449, 449, 449, 449, 449, 449, 449, 449], 3).result.id, 181);
   assert.equal(getItem(449).key, 'redstone');
   assert.equal(getItem(448).key, 'slime_ball');
+  assert.equal(
+    findRecipe([449, null, null, null, null, null, null, null, null], 3).result.id,
+    getDustId(0),
+    'redstone dust crafts a placeable wire',
+  );
 });
 
 await test('item registry exposes blocks, tools and food', () => {
@@ -364,7 +377,7 @@ await test('extra tool tiers, armor sets and creature materials are registered',
   assert.equal(getArmorInfo(516).defense, 4);
   assert.equal(createItemStack(519).durability, 600);
 
-  for (const id of [474, 475, 476, 477, 478]) assert.ok(getItem(id), `item ${id} should exist`);
+  for (const id of [474, 475, 476, 477, 478]) assert.ok(getItem(id), `legacy item ${id} stays readable`);
   assert.equal(getItem(474).key, 'netherite_ingot');
   assert.equal(getItem(478).key, 'camel_hide');
 
@@ -375,10 +388,11 @@ await test('extra tool tiers, armor sets and creature materials are registered',
   const netherHelmet = findRecipe([474, 474, 474, 474, null, 474, null, null, null], 3);
   assert.equal(netherHelmet?.result.id, 516);
 
-  assert.ok(MOBS.camel.drops.some((drop) => drop.id === 478), 'camels yield hides');
-  assert.ok(MOBS.spider.drops.some((drop) => drop.id === 476), 'spiders yield fangs');
-  assert.ok(MOBS.ender_dragon.drops.some((drop) => drop.id === 475), 'dragons yield scales');
-  assert.ok(MOBS.wolf.drops.some((drop) => drop.id === 477), 'wolves yield fur');
+  const dropIds = Object.values(MOBS).flatMap((mob) => (mob.drops ?? []).map((drop) => drop.id));
+  for (const id of [475, 476, 477, 478]) {
+    assert.ok(!dropIds.includes(id), `custom drop ${id} is no longer generated`);
+  }
+  assert.deepEqual(MOBS.iron_golem.drops, [{ id: 403, min: 1, max: 3 }]);
 });
 
 await test('stove toolkit is craftable and registered', () => {
@@ -421,6 +435,24 @@ await test('stove consumes fuel and turns raw food into cooked food', () => {
   session.tick(7);
   assert.equal(session.getSlot(2).id, 5);
   assert.equal(session.getSlot(0).count, 1);
+});
+
+await test('ores drop raw minerals that smelt into ingots like vanilla', () => {
+  assert.deepEqual(getBlock(14).drops, [{ id: ITEM_IDS.COAL, count: 1 }]);
+  assert.deepEqual(getBlock(15).drops, [{ id: ITEM_IDS.RAW_IRON, count: 1 }]);
+  assert.deepEqual(getBlock(16).drops, [{ id: ITEM_IDS.RAW_GOLD, count: 1 }]);
+  assert.equal(getCookingRecipe(ITEM_IDS.RAW_IRON).output, ITEM_IDS.IRON_INGOT);
+  assert.equal(getCookingRecipe(ITEM_IDS.RAW_GOLD).output, ITEM_IDS.GOLD_INGOT);
+  assert.equal(getCookingRecipe(8).output, 12, 'sand smelts into glass');
+  assert.equal(getCookingRecipe(4).output, 1, 'cobblestone smelts into stone');
+
+  const session = new CookingSession();
+  session.setSlot(0, { id: ITEM_IDS.RAW_IRON, count: 1 });
+  session.setSlot(1, { id: ITEM_IDS.COAL, count: 1 });
+  session.tick(10);
+  assert.deepEqual(session.getSlot(2), { id: ITEM_IDS.IRON_INGOT, count: 1 });
+  assert.equal(session.getSlot(0), null);
+  assert.equal(getItem(ITEM_IDS.RAW_IRON).icon, 'raw_iron');
 });
 
 await test('farming registry maps seeds, soil, stages and watering', () => {
@@ -1243,9 +1275,7 @@ await test('golems enrage at villager killers and can be mined', () => {
   assert.ok(beforeAxe - golem.health < 2, 'an axe should not be effective');
 
   const dropIds = golem.mob.drops.map((drop) => drop.id);
-  for (const id of [403, 31, 440, 405]) {
-    assert.ok(dropIds.includes(id), `golem should drop item ${id}`);
-  }
+  assert.deepEqual(dropIds, [403], 'golems drop iron like vanilla');
 });
 
 await test('monsters hunt animals and villagers, golems defend them', () => {
@@ -1397,6 +1427,30 @@ await test('spawn eggs stay in the creative catalog and never drop in survival',
     drops.every(([id]) => !eggIds.has(id)),
     'no mob kill may hand out a spawn egg',
   );
+});
+
+await test('slimes, witches and ghasts join the vanilla mob roster', async () => {
+  assert.equal(MOBS.slime.name, 'Слизь');
+  assert.equal(MOBS.witch.name, 'Ведьма');
+  assert.equal(MOBS.ghast.name, 'Гаст');
+  assert.deepEqual(MOBS.slime.drops, [{ id: 448, min: 1, max: 2 }]);
+  assert.ok(MOBS.witch.drops.some((drop) => drop.id === ITEM_IDS.GUNPOWDER));
+  assert.deepEqual(MOBS.ghast.drops, [{ id: ITEM_IDS.GHAST_TEAR, min: 0, max: 1 }]);
+  assert.equal(getItem(ITEM_IDS.GHAST_TEAR).icon, 'ghast_tear');
+
+  for (const key of ['slime', 'witch', 'ghast']) {
+    assert.ok(getItem(getSpawnEggId(key)).creativeOnly, `${key} has a creative egg`);
+  }
+  assert.ok(hostilePool('nether').some((mob) => mob.key === 'ghast'));
+  assert.ok(hostilePool('overworld').some((mob) => mob.key === 'slime'));
+  assert.ok(hostilePool('overworld').some((mob) => mob.key === 'witch'));
+  assert.ok(MOBS.slime.biomes.includes(BIOME.SWAMP));
+
+  const { buildMobModel } = await import('../src/entities/models.js');
+  for (const key of ['slime', 'witch', 'ghast']) {
+    const model = buildMobModel(key);
+    assert.ok(model.group.children.length >= 4, `${key} has a real box model`);
+  }
 });
 
 await test('creative spawn eggs summon creatures without spending the item', async () => {
@@ -1578,6 +1632,21 @@ await test('HUD stacks debug and online players instead of overlapping them', ()
   assert.match(stack, /id="player-list"/);
   assert.match(css, /\.hud-left-stack\s*\{[^}]*flex-direction:\s*column/);
   assert.match(css, /\.player-list\s*\{[^}]*position:\s*static/);
+});
+
+await test('vanilla HUD only shows a map in hand and coordinates behind F3', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8');
+  const hudSource = readFileSync(new URL('../src/ui/HUD.js', import.meta.url), 'utf8');
+  const gameSource = readFileSync(new URL('../src/game/Game.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(html, /id="welcome-banner"/, 'no custom first-join banner');
+  assert.match(html, /<div id="minimap" class="minimap hidden">/);
+  assert.match(html, /<div id="hud-top-left" class="hud-top-left hidden">/);
+  assert.match(hudSource, /classList\.remove\('hidden', 'map-open'\)/, 'the map item reveals the map');
+  assert.match(hudSource, /classList\.add\('hidden'\)/, 'the map hides again afterwards');
+  assert.doesNotMatch(hudSource, /showWelcome/);
+  assert.doesNotMatch(css, /welcome-banner/);
+  assert.doesNotMatch(gameSource, /blockParticles|rainbow|ambience/i, 'custom atmosphere effects are gone');
 });
 
 await test('terrain and sky shaders animate water, glow, stars and selection', async () => {
@@ -1970,27 +2039,18 @@ await test('survival starts empty while creative starts with blocks', () => {
   );
 });
 
-await test('one slider keeps day and night lengths in sync', () => {
-  assert.equal(normalizeDayMinutes(0), 1);
-  assert.equal(normalizeDayMinutes(999), 60);
-  assert.equal(normalizeDayMinutes('nonsense'), 10);
-
-  const cycle = cycleDurations(15);
-  assert.equal(cycle.dayMinutes, 15);
-  assert.equal(cycle.nightMinutes, 15);
-  const clamped = cycleDurations(0);
-  assert.equal(clamped.dayMinutes, 1);
-  assert.equal(clamped.nightMinutes, 1);
-
-  // Equal halves advance at the same ticks-per-second rate.
-  const dayAdvance = advanceTimeOfDay(0, 300, cycle.dayMinutes, cycle.nightMinutes);
-  const nightAdvance = advanceTimeOfDay(DAY_TICKS, 300, cycle.dayMinutes, cycle.nightMinutes) - DAY_TICKS;
-  assert.ok(dayAdvance > 0);
-  assert.ok(Math.abs(dayAdvance - nightAdvance) < 1e-6);
+await test('the day cycle is fixed at twenty minutes like vanilla', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const gameSource = readFileSync(new URL('../src/game/Game.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(html, /settings-cycle-length/, 'there is no custom day-length slider');
+  assert.doesNotMatch(gameSource, /settings-cycle-length/, 'settings no longer read the slider');
 
   // A 10/10 cycle moves sunrise → sunset → sunrise after 20 real minutes.
   assert.ok(Math.abs(advanceTimeOfDay(0, 600, 10, 10) - DAY_TICKS) < 1e-6);
   assert.ok(Math.abs(advanceTimeOfDay(DAY_TICKS, 600, 10, 10)) < 1e-6);
+  const dayAdvance = advanceTimeOfDay(0, 300, 10, 10);
+  const nightAdvance = advanceTimeOfDay(DAY_TICKS, 300, 10, 10) - DAY_TICKS;
+  assert.ok(Math.abs(dayAdvance - nightAdvance) < 1e-6);
 
   assert.equal(isDaytime(0), true);
   assert.equal(isDaytime(DAY_TICKS - 1), true);
@@ -2075,15 +2135,22 @@ await test('LAN server relays presence, world state and edits', async () => {
   }
 });
 
-await test('villager trades consume payment and deliver goods', () => {
+await test('villager careers shape trades and consume payment', () => {
+  const farmer = { position: { x: 0, z: 0 } };
+  assert.equal(professionForVillager(farmer).key, 'farmer');
+  const offers = offersForVillager(farmer);
+  assert.equal(offers.length, 4, 'a villager should expose four offers');
+  assert.ok(offers.every((offer) => offer.profession === 'farmer'));
+  assert.deepEqual(offersForVillager(farmer), offers);
+
+  const librarian = { position: { x: 1, z: 0 } };
+  assert.equal(professionForVillager(librarian).key, 'librarian');
+  assert.ok(offersForVillager(librarian).some((offer) => offer.profession === 'librarian'));
+  assert.equal(VILLAGER_PROFESSIONS.length, 5, 'five vanilla careers are represented');
+
   const inventory = new Inventory();
   inventory.setSlot(0, { id: 441, count: 16 });
-  const offers = offersForVillager({ position: { x: 10.2, z: -4.7 } });
-  assert.equal(offers.length, 4, 'a villager should expose four offers');
-  assert.deepEqual(offersForVillager({ position: { x: 10.2, z: -4.7 } }), offers);
-  const wheatOffer = offers.find((offer) => offer.give.id === 441) ?? {
-    give: { id: 441, count: 16 }, get: { id: 440, count: 1 },
-  };
+  const wheatOffer = offers.find((offer) => offer.give.id === 441);
   const result = performTrade(inventory, wheatOffer);
   assert.equal(result, null, 'the goods should fit in the inventory');
   assert.equal(countItem(inventory, 441), 0, 'payment must be consumed');
@@ -2222,171 +2289,6 @@ await test('weather follows the camera and switches between rain and snow', () =
   weather.update(camera, null, 1 / 60);
   assert.equal(weather.points.visible, false, 'clear biomes show no precipitation');
   weather.dispose();
-});
-
-await test('ambient air changes with biome, daylight and dimension', () => {
-  assert.equal(ambienceModeFor({ category: 'forest', daylight: 1 }), 'pollen');
-  assert.equal(ambienceModeFor({ category: 'birch', daylight: 0.8 }), 'pollen');
-  assert.equal(ambienceModeFor({ category: 'swamp', daylight: 0.8 }), 'petals');
-  assert.equal(ambienceModeFor({ category: 'forest', daylight: 0.1 }), 'fireflies');
-  assert.equal(ambienceModeFor({ category: 'snowy', daylight: 1 }), 'ice');
-  assert.equal(ambienceModeFor({ category: 'desert', daylight: 1 }), 'dust');
-  assert.equal(ambienceModeFor({ dimension: 'nether' }), 'embers');
-  assert.equal(ambienceModeFor({ dimension: 'end' }), 'void');
-
-  const ambience = new Ambience({ add() {} }, 40);
-  const camera = { position: { x: 5, y: 12, z: -3 } };
-  const start = Array.from(ambience.positions.slice(0, 3));
-  ambience.update(camera, 'pollen', 0.5);
-  assert.equal(ambience.mode, 'pollen');
-  assert.equal(ambience.points.visible, true);
-  assert.deepEqual(
-    [ambience.points.position.x, ambience.points.position.y, ambience.points.position.z],
-    [5, 12, -3],
-  );
-  assert.notDeepEqual(Array.from(ambience.positions.slice(0, 3)), start, 'motes drift over time');
-  const pollen = ambience.baseColors[1];
-  ambience.update(camera, 'fireflies', 0.1);
-  assert.notEqual(ambience.baseColors[1], pollen, 'each mood has its own palette');
-  assert.equal(ambience.material.blending, THREE.AdditiveBlending, 'night motes glow');
-  ambience.clear();
-  assert.equal(ambience.points.visible, false);
-  ambience.dispose();
-});
-
-await test('rainbow stays fixed in the world and fades after rain', () => {
-  const rainbow = new Rainbow({ add() {} });
-  const camera = new THREE.PerspectiveCamera();
-  camera.position.set(10, 70, -5);
-  camera.rotation.set(0.08, 0.6, 0);
-  camera.updateMatrixWorld();
-
-  rainbow.update(camera, 'rain', 1, 0.5);
-  assert.equal(rainbow.mesh.visible, true);
-  assert.ok(rainbow.opacity > 0.5, 'rain leaves a visible arc');
-  const expected = camera.position.clone().addScaledVector(RAINBOW_ANCHOR, 150);
-  assert.ok(rainbow.mesh.position.distanceTo(expected) < 1e-5, 'the arc hangs at a fixed world bearing');
-  assert.equal(rainbow.mesh.rotation.x, 0, 'the arc stays upright');
-  assert.equal(rainbow.mesh.rotation.z, 0, 'the arc never tilts with head bob');
-  const normal = new THREE.Vector3(0, 0, 1).applyQuaternion(rainbow.mesh.quaternion);
-  const towardsCamera = camera.position.clone().sub(rainbow.mesh.position).normalize();
-  assert.ok(normal.dot(towardsCamera) > 0.999, 'the arc faces the player');
-
-  // Turning the head must not drag the rainbow across the sky.
-  const still = rainbow.mesh.position.clone();
-  const yaw = rainbow.mesh.quaternion.clone();
-  camera.rotation.set(-0.9, 2.7, 0.15);
-  camera.updateMatrixWorld();
-  rainbow.update(camera, 'rain', 1, 0.5);
-  assert.ok(rainbow.mesh.position.distanceTo(still) < 1e-5, 'looking around leaves the arc in place');
-  assert.ok(rainbow.mesh.quaternion.angleTo(yaw) < 1e-6, 'head yaw does not rotate the arc');
-  assert.ok(rainbow.geometry.getAttribute('color').count > 1000, 'seven bands need real geometry');
-
-  rainbow.update(camera, null, 1, 2);
-  assert.equal(rainbow.opacity, 0, 'the arc fades once the memory expires');
-  assert.equal(rainbow.mesh.visible, false);
-  rainbow.reset();
-  assert.equal(rainbow.rainTimer, 0);
-  rainbow.dispose();
-});
-
-await test('block debris samples atlas colours, flies and expires', () => {
-  const data = new Uint8ClampedArray(16 * 16 * 4);
-  for (let i = 0; i < 16 * 16; i++) {
-    data[i * 4] = 220;
-    data[i * 4 + 1] = 40;
-    data[i * 4 + 2] = 30;
-    data[i * 4 + 3] = 255;
-  }
-  const canvas = {
-    width: 16,
-    height: 16,
-    getContext: () => ({ getImageData: () => ({ data }) }),
-  };
-  const tile = getBlock(1).faceTiles[0];
-  const assets = { tileCanvases: new Map([[tile, canvas]]) };
-  const color = averageTileColor(assets, tile);
-  assert.ok(color.r > color.g && color.g > color.b, 'the atlas tile supplies a warm stone colour');
-  assert.equal(averageTileColor(assets, 999), null);
-
-  const particles = new BlockParticles({ add() {} }, assets, 64);
-  assert.ok(particles.blockColor(1).r > 0.5, 'block colours are cached from the atlas');
-  particles.burst(0.5, 4.5, -1.5, 1, 12);
-  assert.equal(particles.points.visible, true);
-  assert.ok(particles.life[0] > 0);
-  const y = particles.positions[1];
-  particles.update(0.05);
-  assert.notEqual(particles.positions[1], y, 'debris is launched and pulled by gravity');
-  particles.update(2);
-  assert.equal(particles.life[0], 0);
-  assert.equal(particles.points.visible, false, 'expired debris is culled');
-  particles.dispose();
-});
-
-await test('breaking and mirrored LAN edits spawn block debris', async () => {
-  globalThis.location ??= { search: '' };
-  const { Game } = await import('../src/game/Game.js');
-  const bursts = [];
-  const particles = {
-    burst(...args) { bursts.push(args); },
-  };
-  const game = {
-    inventory: { selectedStack: null, damageSelected: () => false },
-    world: { setBlock: () => true },
-    redstone: null,
-    fluids: null,
-    sendNetworkEdit() {},
-    blockParticles: particles,
-    audio: { playBreak() {} },
-    isCreative: () => true,
-    onInventoryChanged() {},
-  };
-  Game.prototype.breakBlock.call(game, { x: 3, y: 9, z: -2 }, { id: 17 });
-  assert.deepEqual(bursts[0].slice(0, 4), [3.5, 9.5, -1.5, 17]);
-
-  Game.prototype.applyNetworkEdit.call({
-    world: {
-      getBlock: () => 17,
-      setBlock: () => true,
-      isChunkLoadedAt: () => true,
-    },
-    blockParticles: particles,
-  }, { x: 1, y: 8, z: 2, id: 0 });
-  assert.deepEqual(bursts[1].slice(0, 4), [1.5, 8.5, 2.5, 17]);
-});
-
-await test('new worlds open with a replayable welcome banner', () => {
-  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  const css = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8');
-  assert.match(html, /id="welcome-banner"/);
-  assert.match(html, /id="welcome-title"/);
-  assert.match(css, /\.welcome-banner\.welcome-play\s*\{[^}]*welcome-life/);
-
-  const classes = new Set(['hidden']);
-  const style = {
-    setProperty(key, value) { this[key] = value; },
-  };
-  const title = { textContent: '' };
-  const subtitle = { textContent: '' };
-  const hud = Object.create(HUD.prototype);
-  hud.welcomeEl = {
-    style,
-    offsetWidth: 620,
-    classList: {
-      add(...names) { for (const name of names) classes.add(name); },
-      remove(...names) { for (const name of names) classes.delete(name); },
-    },
-  };
-  hud.welcomeTitleEl = title;
-  hud.welcomeSubtitleEl = subtitle;
-  hud.showWelcome('Мир проснулся', 'оглянись', 80);
-  assert.equal(title.textContent, 'Мир проснулся');
-  assert.equal(subtitle.textContent, 'оглянись');
-  assert.equal(style['--welcome-duration'], '80ms');
-  assert.ok(classes.has('welcome-play') && !classes.has('hidden'));
-
-  hud.showWelcome('Ещё раз', '', 80);
-  assert.ok(classes.has('welcome-play'), 'the animation can be replayed');
 });
 
 await test('animals can be tamed, fed, bred and grow from babies', () => {
@@ -2914,20 +2816,20 @@ await test('the overworld raises tall mountain ranges', () => {
   assert.ok(min >= 6 && max < WORLD_HEIGHT - 18, 'heights stay inside the clamped build range');
 });
 
-await test('dynamite has a block, texture, item and recipe', () => {
+await test('TNT has a block, texture, item and vanilla recipe', () => {
   const tnt = getBlock(205);
   assert.equal(tnt.key, 'tnt');
-  assert.equal(tnt.name, 'Динамит');
+  assert.equal(tnt.name, 'TNT');
   assert.equal(tnt.faceTiles[0], TILE.tnt);
   assert.ok(TILE.tnt < TEXTURE_COUNT, 'the tnt tile belongs to the atlas');
   const item = getItem(205);
   assert.equal(item.placeBlock, 205, 'block items are derived automatically');
   const recipe = findRecipe([424, 8, 424, 8, 424, 8, 424, 8, 424], 3);
-  assert.equal(recipe.result.id, 205, 'five gunpowder and four sand craft dynamite');
+  assert.equal(recipe.result.id, 205, 'five gunpowder and four sand craft TNT');
   assert.equal(recipe.result.count, 1);
 });
 
-await test('explosions remove blocks, spare bedrock and chain into dynamite', async () => {
+await test('explosions remove blocks, spare bedrock and chain into TNT', async () => {
   globalThis.location ??= { search: '' };
   const { Game } = await import('../src/game/Game.js');
   const key = (x, y, z) => `${x},${y},${z}`;
@@ -2938,7 +2840,6 @@ await test('explosions remove blocks, spare bedrock and chain into dynamite', as
     [key(0, 5, 1), 25],
     [key(2, 5, 0), 205],
   ]);
-  const bursts = [];
   const sounds = [];
   const damageTaken = [];
   const flashes = [];
@@ -2952,7 +2853,6 @@ await test('explosions remove blocks, spare bedrock and chain into dynamite', as
       playExplosion() { sounds.push('boom'); },
       playFuse() { sounds.push('hiss'); },
     },
-    blockParticles: { burst(...args) { bursts.push(args); } },
     entities: null,
     player: {
       position: { x: 0.5, y: 5.5, z: 2.5 },
@@ -2973,26 +2873,17 @@ await test('explosions remove blocks, spare bedrock and chain into dynamite', as
     updatePrimedTnt: Game.prototype.updatePrimedTnt,
   };
 
-  // Debris is emitted probabilistically; pin the roll so this stays deterministic.
-  const random = Math.random;
-  let removed;
-  try {
-    Math.random = () => 0;
-    removed = Game.prototype.explodeAt.call(game, 0.5, 5.5, 0.5, { radius: 2, damage: 7 });
-  } finally {
-    Math.random = random;
-  }
+  const removed = Game.prototype.explodeAt.call(game, 0.5, 5.5, 0.5, { radius: 2, damage: 7 });
   assert.ok(removed >= 1, 'the blast must clear breakable blocks');
   assert.equal(game.world.getBlock(0, 5, 0), 0, 'stone at the centre is gone');
   assert.equal(game.world.getBlock(1, 5, 0), 13, 'bedrock survives');
   assert.equal(game.world.getBlock(0, 4, 0), 11, 'water survives');
   assert.equal(game.world.getBlock(0, 5, 1), 25, 'obsidian survives');
-  assert.equal(bursts.length, removed, 'every removed block sprays debris');
   assert.ok(sounds.includes('boom'), 'the explosion is audible');
   assert.equal(damageTaken.length, 1, 'the player takes splash damage');
   assert.ok(damageTaken[0][0] >= 1 && damageTaken[0][0] <= 7, 'damage falls off with distance');
   assert.equal(game.explosionFlashes.length, 1, 'a flash bloom animates the blast');
-  assert.equal(game.primedTnt.length, 1, 'nearby dynamite chains instead of dying');
+  assert.equal(game.primedTnt.length, 1, 'nearby TNT chains instead of dying');
   assert.equal(game.primedTnt[0].x, 2, 'the chained charge takes over the block position');
   assert.equal(game.world.getBlock(2, 5, 0), 0, 'the primed charge is now an entity');
 

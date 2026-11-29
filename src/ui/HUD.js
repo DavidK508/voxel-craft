@@ -32,9 +32,6 @@ export class HUD {
     this.biomeEl = $('biome-label');
     this.coordsEl = $('coords-label');
     this.toastEl = $('toast');
-    this.welcomeEl = $('welcome-banner');
-    this.welcomeTitleEl = $('welcome-title');
-    this.welcomeSubtitleEl = $('welcome-subtitle');
     this.underwaterEl = $('underwater-overlay');
     this.damageEl = $('damage-overlay');
     this.healthBar = $('health-bar');
@@ -379,34 +376,17 @@ export class HUD {
     }, duration);
   }
 
-  /** Crafted map temporarily enlarges the minimap into a full field map. */
+  /** A held map is the only time the world map appears on screen. */
   showMap(duration = 6000) {
     if (!this.minimapEl) return;
     clearTimeout(this.mapTimer);
-    this.minimapEl.classList.remove('map-open');
+    this.minimapEl.classList.remove('hidden', 'map-open');
     // Force a style flush so consecutive uses replay the pop-in transition.
     void this.minimapEl.offsetWidth;
     this.minimapEl.classList.add('map-open');
     this.mapTimer = setTimeout(() => {
       this.minimapEl.classList.remove('map-open');
-    }, duration);
-  }
-
-  /** Cinematic first-join banner; safe to call before the element exists. */
-  showWelcome(title, subtitle = '', duration = 4600) {
-    const element = this.welcomeEl;
-    if (!element) return;
-    if (this.welcomeTitleEl) this.welcomeTitleEl.textContent = title;
-    if (this.welcomeSubtitleEl) this.welcomeSubtitleEl.textContent = subtitle;
-    clearTimeout(this.welcomeTimer);
-    element.style?.setProperty?.('--welcome-duration', `${duration}ms`);
-    element.classList.remove('hidden', 'welcome-play');
-    // Force a style flush so replaying the animation restarts it from zero.
-    void element.offsetWidth;
-    element.classList.add('welcome-play');
-    this.welcomeTimer = setTimeout(() => {
-      element.classList.remove('welcome-play');
-      element.classList.add('hidden');
+      this.minimapEl.classList.add('hidden');
     }, duration);
   }
 

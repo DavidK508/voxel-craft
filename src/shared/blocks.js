@@ -4,7 +4,7 @@ import { SUGAR_CANE_ITEM } from './constants.js';
 
 export const AIR = 0;
 
-/** Free block id for dynamite; primed copies of it explode in Game. */
+/** TNT block id; primed copies of it explode in Game. */
 export const TNT_BLOCK = 205;
 /** Rails use two ids so the saved world keeps its one-byte block encoding. */
 export const RAIL_NS_BLOCK = 206;
@@ -247,11 +247,11 @@ const defs = [
   },
   {
     id: 15, key: 'iron_ore', name: 'Железная руда', hardness: 3, tool: 'pickaxe', minTier: 2,
-    faceTiles: all(TILE.iron_ore), drops: [{ id: 403, count: 1 }],
+    faceTiles: all(TILE.iron_ore), drops: [{ id: 534, count: 1 }],
   },
   {
     id: 16, key: 'gold_ore', name: 'Золотая руда', hardness: 3, tool: 'pickaxe', minTier: 2,
-    faceTiles: all(TILE.gold_ore), drops: [{ id: 404, count: 1 }],
+    faceTiles: all(TILE.gold_ore), drops: [{ id: 535, count: 1 }],
   },
   {
     id: 17, key: 'diamond_ore', name: 'Алмазная руда', hardness: 3, tool: 'pickaxe', minTier: 3,
@@ -564,7 +564,7 @@ const defs = [
   // Primed with flint and steel: the block is replaced by a flashing fuse
   // entity that removes surrounding blocks when it detonates.
   {
-    id: TNT_BLOCK, key: 'tnt', name: 'Динамит', hardness: 0.5,
+    id: TNT_BLOCK, key: 'tnt', name: 'TNT', hardness: 0.5,
     faceTiles: all(TILE.tnt), drops: [{ id: TNT_BLOCK, count: 1 }],
     mergeSides: false,
   },

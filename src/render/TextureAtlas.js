@@ -1121,7 +1121,7 @@ const PAINTERS = {
       }
     }
   },
-  // Dynamite: red casing with a lighter band, dark straps and a fuse knot.
+  // TNT: red casing with a lighter band, dark straps and a fuse knot.
   tnt: (ctx, rng) => {
     for (let y = 0; y < 16; y++) {
       for (let x = 0; x < 16; x++) {
@@ -1330,6 +1330,24 @@ function makeItemIconCanvas(item) {
       }
     }
     setIconPixel(ctx, 6, 6, '#6a6a6a');
+  } else if (key === 'raw_iron' || key === 'raw_gold') {
+    const c1 = key === 'raw_iron' ? '#c2c2c6' : '#f6d85f';
+    const c2 = key === 'raw_iron' ? '#8b8d93' : '#b78a1d';
+    const shape = [
+      '..1111..',
+      '.122221.',
+      '12222221',
+      '12222221',
+      '.122221.',
+      '..1111..',
+    ];
+    for (let y = 0; y < shape.length; y++) {
+      for (let x = 0; x < shape[y].length; x++) {
+        if (shape[y][x] === '.') continue;
+        setIconPixel(ctx, x + 5, y + 6, shape[y][x] === '1' ? c2 : c1);
+      }
+    }
+    setIconPixel(ctx, 8, 8, '#ffffff');
   } else if (key === 'iron_ingot' || key === 'gold_ingot') {
     const c1 = key === 'iron_ingot' ? '#d8d8de' : '#f4ce47';
     const c2 = key === 'iron_ingot' ? '#9c9ca5' : '#b58b1c';
@@ -1337,6 +1355,23 @@ function makeItemIconCanvas(item) {
       for (let x = 3; x < 13; x++) {
         if (x + y < 12 || x - y > 3) continue;
         setIconPixel(ctx, x, y, y < 8 ? c1 : c2);
+      }
+    }
+  } else if (key === 'ghast_tear') {
+    const drop = [
+      '...11...',
+      '..1221..',
+      '.122221.',
+      '12222221',
+      '12222221',
+      '.122221.',
+      '..1221..',
+      '...11...',
+    ];
+    for (let y = 0; y < drop.length; y++) {
+      for (let x = 0; x < drop[y].length; x++) {
+        if (drop[y][x] === '.') continue;
+        setIconPixel(ctx, x + 4, y + 4, drop[y][x] === '1' ? '#b9e3e8' : '#e8fbff');
       }
     }
   } else if (key === 'diamond') {

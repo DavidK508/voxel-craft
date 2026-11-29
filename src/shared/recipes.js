@@ -1,4 +1,5 @@
 import { ITEM_IDS, SPEAR_IDS, getItem } from './items.js';
+import { getDustId } from './blocks.js';
 
 const WOOD = [5];
 const STONE = [4];
@@ -153,7 +154,7 @@ export const RECIPES = Object.freeze([
     key: { I: ITEM_IDS.IRON_INGOT, S: ITEM_IDS.STICK },
     result: { id: 206, count: 16 },
   },
-  // Dynamite: five gunpowder and four sand in a checkerboard.
+  // TNT: five gunpowder and four sand in a checkerboard.
   { id: 'tnt', pattern: ['GSG', 'SGS', 'GSG'], key: { G: ITEM_IDS.GUNPOWDER, S: 8 }, result: { id: 205, count: 1 } },
   // A bed is three wool above three planks, just like Minecraft.
   { id: 'bed', pattern: ['WWW', 'PPP'], key: { W: 42, P: 5 }, result: { id: 69, count: 1 } },
@@ -175,6 +176,7 @@ export const RECIPES = Object.freeze([
   { id: 'stone_button', shapeless: [{ any: [4] }], result: { id: 105, count: 1 } },
   { id: 'pressure_plate', pattern: ['SS'], key: { S: 4 }, result: { id: 113, count: 1 } },
   { id: 'redstone_block', pattern: ['RRR', 'RRR', 'RRR'], key: { R: 449 }, result: { id: 181, count: 1 } },
+  { id: 'redstone_wire', shapeless: [{ any: [449] }], result: { id: getDustId(0), count: 1 } },
   { id: 'redstone_from_block', shapeless: [{ any: [181] }], result: { id: 449, count: 9 } },
   { id: 'repeater', pattern: ['R R', 'STS'], key: { R: 449, S: 4, T: 400 }, result: { id: 117, count: 1 } },
   { id: 'redstone_lamp', shapeless: [{ any: [449] }, { any: [29] }], result: { id: 149, count: 1 } },

@@ -72,6 +72,10 @@ export const ITEM_IDS = Object.freeze({
   COOKED_FISH: 531,
   FRIED_EGG: 532,
   WHEAT_SEEDS: 533,
+  // Ores drop raw minerals in vanilla; the furnace turns them into ingots.
+  RAW_IRON: 534,
+  RAW_GOLD: 535,
+  GHAST_TEAR: 537,
   RAW_FISH: 473,
   NETHERITE_INGOT: 474,
   ENDER_SCALE: 475,
@@ -229,6 +233,8 @@ for (const material of ARMOR_MATERIALS) {
 const materialDefs = [
   { id: 400, key: 'stick', name: 'Палка', stack: 64, icon: 'stick' },
   { id: 401, key: 'coal', name: 'Уголь', stack: 64, icon: 'coal' },
+  { id: ITEM_IDS.RAW_IRON, key: 'raw_iron', name: 'Сырое железо', stack: 64, icon: 'raw_iron' },
+  { id: ITEM_IDS.RAW_GOLD, key: 'raw_gold', name: 'Сырое золото', stack: 64, icon: 'raw_gold' },
   { id: 403, key: 'iron_ingot', name: 'Железный слиток', stack: 64, icon: 'iron_ingot' },
   { id: 404, key: 'gold_ingot', name: 'Золотой слиток', stack: 64, icon: 'gold_ingot' },
   { id: 405, key: 'diamond', name: 'Алмаз', stack: 64, icon: 'diamond' },
@@ -307,6 +313,7 @@ const materialDefs = [
   { id: 532, key: 'fried_egg', name: 'Яичница', stack: 64, icon: 'fried_egg', food: { nutrition: 5, saturation: 5 } },
   { id: 533, key: 'wheat_seeds', name: 'Семена пшеницы', stack: 64, icon: 'wheat_seeds' },
   { id: 474, key: 'netherite_ingot', name: 'Незеритовый слиток', stack: 64, icon: 'netherite_ingot' },
+  { id: ITEM_IDS.GHAST_TEAR, key: 'ghast_tear', name: 'Слеза гаста', stack: 64, icon: 'ghast_tear' },
   { id: 475, key: 'ender_scale', name: 'Чешуя Края', stack: 16, icon: 'ender_scale' },
   { id: 476, key: 'spider_fang', name: 'Клык паука', stack: 64, icon: 'spider_fang' },
   { id: 477, key: 'wolf_fur', name: 'Волчья шерсть', stack: 64, icon: 'wolf_fur' },
@@ -355,11 +362,15 @@ const SPAWN_EGG_DEFS = Object.freeze([
   ['ender_dragon', 'Яйцо дракона Края'],
   ['fish', 'Яйцо рыбы'],
   ['axolotl', 'Яйцо аксолотля'],
+  // Later vanilla mobs use explicit free ids so older eggs keep their saves.
+  ['slime', 'Яйцо слизи', 540],
+  ['witch', 'Яйцо ведьмы', 541],
+  ['ghast', 'Яйцо гаста', 542],
 ]);
 
 const spawnEggIds = new Map();
-SPAWN_EGG_DEFS.forEach(([spawn, name], index) => {
-  const id = 450 + index;
+SPAWN_EGG_DEFS.forEach(([spawn, name, explicitId], index) => {
+  const id = explicitId ?? 450 + index;
   spawnEggIds.set(spawn, id);
   materialDefs.push({
     id,

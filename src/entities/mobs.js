@@ -55,21 +55,21 @@ export const MOBS = Object.freeze({
     health: 26, speed: 2.3, width: 1.1, height: 2.0,
     biomes: [BIOME.DESERT],
     group: [1, 2], spawnWeight: 0.8, tameable: true, rideable: true,
-    drops: [{ id: 420, min: 1, max: 3 }, { id: 478, min: 1, max: 2 }],
+    drops: [{ id: 420, min: 1, max: 3 }],
   },
   wolf: {
     key: 'wolf', name: 'Волк', kind: 'neutral', model: 'wolf',
     health: 10, speed: 2.4, width: 0.7, height: 0.9,
     biomes: [BIOME.FOREST, BIOME.BIRCH_FOREST, BIOME.TAIGA, BIOME.SNOWY],
     group: [1, 3], spawnWeight: 0.8, tameable: true, damage: 2, weapon: 'fangs',
-    drops: [{ id: 422, min: 0, max: 1 }, { id: 477, min: 1, max: 2 }],
+    drops: [{ id: 422, min: 0, max: 1 }],
   },
   fox: {
     key: 'fox', name: 'Лиса', kind: 'passive', model: 'fox',
     health: 8, speed: 2.3, width: 0.6, height: 0.75,
     biomes: [BIOME.FOREST, BIOME.BIRCH_FOREST, BIOME.TAIGA, BIOME.SNOWY],
     group: [1, 2], spawnWeight: 0.7,
-    drops: [{ id: 421, min: 0, max: 1 }, { id: 477, min: 0, max: 1 }],
+    drops: [{ id: 421, min: 0, max: 1 }],
   },
   bee: {
     key: 'bee', name: 'Пчела', kind: 'passive', model: 'bee',
@@ -95,20 +95,14 @@ export const MOBS = Object.freeze({
     key: 'iron_golem', name: 'Железный голем', kind: 'guardian', model: 'iron_golem',
     health: 60, speed: 1.0, width: 1.2, height: 2.6,
     damage: 7, attackRange: 2.2, village: true,
-    // Valuable loot: the golem is built from iron, and its village ties make
-    // it a source of emeralds and the occasional diamond.
-    drops: [
-      { id: 403, min: 4, max: 7 },
-      { id: 31, min: 1, max: 2 },
-      { id: 440, min: 1, max: 2 },
-      { id: 405, min: 0, max: 1 },
-    ],
+    // Vanilla iron golems drop a few iron ingots and nothing else.
+    drops: [{ id: 403, min: 1, max: 3 }],
   },
   zombie: {
     key: 'zombie', name: 'Зомби', kind: 'hostile', model: 'zombie',
     health: 20, speed: 1.7, width: 0.6, height: 1.9,
     damage: 3, attackRange: 1.5, weapon: 'sword',
-    drops: [{ id: 422, min: 0, max: 1 }, { id: 476, min: 0, max: 1 }],
+    drops: [{ id: 422, min: 0, max: 1 }],
   },
   skeleton: {
     key: 'skeleton', name: 'Скелет', kind: 'hostile', model: 'skeleton',
@@ -120,13 +114,27 @@ export const MOBS = Object.freeze({
     key: 'spider', name: 'Паук', kind: 'hostile', model: 'spider',
     health: 14, speed: 2.1, width: 1.1, height: 0.75,
     damage: 2, attackRange: 1.4, weapon: 'fangs',
-    drops: [{ id: 423, min: 1, max: 2 }, { id: 476, min: 1, max: 2 }],
+    drops: [{ id: 423, min: 1, max: 2 }],
   },
   creeper: {
     key: 'creeper', name: 'Крипер', kind: 'hostile', model: 'creeper',
     health: 20, speed: 1.4, width: 0.6, height: 1.7,
     damage: 0, attackRange: 1.6, explodes: true,
     drops: [{ id: 424, min: 1, max: 2 }],
+  },
+  slime: {
+    key: 'slime', name: 'Слизь', kind: 'hostile', model: 'slime',
+    health: 8, speed: 1.05, width: 0.85, height: 0.85,
+    damage: 1, attackRange: 1.2,
+    biomes: [BIOME.SWAMP], group: [1, 3], spawnWeight: 0.8,
+    drops: [{ id: 448, min: 1, max: 2 }],
+  },
+  witch: {
+    key: 'witch', name: 'Ведьма', kind: 'hostile', model: 'witch',
+    health: 18, speed: 1.25, width: 0.6, height: 1.9,
+    damage: 3, attackRange: 1.6, weapon: 'staff',
+    biomes: [BIOME.SWAMP], group: [1, 1], spawnWeight: 0.5,
+    drops: [{ id: 423, min: 0, max: 1 }, { id: 424, min: 0, max: 1 }, { id: 449, min: 0, max: 1 }],
   },
   enderman: {
     key: 'enderman', name: 'Странник Края', kind: 'hostile', model: 'enderman',
@@ -139,6 +147,13 @@ export const MOBS = Object.freeze({
     health: 20, speed: 1.2, width: 0.7, height: 1.6,
     damage: 3, attackRange: 1.7, dimensions: ['nether'], flying: true, weapon: 'staff',
     drops: [{ id: 426, min: 1, max: 2 }],
+  },
+  ghast: {
+    key: 'ghast', name: 'Гаст', kind: 'hostile', model: 'ghast',
+    health: 16, speed: 1.1, width: 1.3, height: 1.3,
+    damage: 3, attackRange: 2.2, dimensions: ['nether'], flying: true,
+    group: [1, 2], spawnWeight: 0.8,
+    drops: [{ id: 537, min: 0, max: 1 }],
   },
   nether_pig: {
     key: 'nether_pig', name: 'Адская свинья', kind: 'passive', model: 'nether_pig',
@@ -156,8 +171,6 @@ export const MOBS = Object.freeze({
       { id: 425, min: 4, max: 8 },
       { id: 427, min: 1, max: 3 },
       { id: 405, min: 3, max: 6 },
-      { id: 440, min: 2, max: 4 },
-      { id: 475, min: 1, max: 3 },
     ],
   },
   fish: {

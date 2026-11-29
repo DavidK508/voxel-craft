@@ -120,7 +120,7 @@ export const TEXTURE_NAMES = [
   'dandelion',
   'poppy',
   'dead_bush',
-  // Explosives: dynamite block used by primed TNT.
+  // Explosives: TNT block used by primed TNT.
   'tnt',
   // Transport: slender iron rails with wooden ties, one tile per axis.
   'rail_ns',

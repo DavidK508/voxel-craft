@@ -22,6 +22,11 @@ const FUEL_SECONDS = new Map([
 ]);
 
 export const COOKING_RECIPES = Object.freeze([
+  // Vanilla furnace progression: raw ore and sand must be smelted first.
+  { id: 'smelt_iron', input: ITEM_IDS.RAW_IRON, output: ITEM_IDS.IRON_INGOT, seconds: 10 },
+  { id: 'smelt_gold', input: ITEM_IDS.RAW_GOLD, output: ITEM_IDS.GOLD_INGOT, seconds: 10 },
+  { id: 'smelt_sand', input: 8, output: 12, seconds: 10 },
+  { id: 'smelt_cobblestone', input: 4, output: 1, seconds: 10 },
   { id: 'cooked_potato', input: ITEM_IDS.POTATO, output: ITEM_IDS.COOKED_POTATO, seconds: 7 },
   { id: 'cooked_carrot', input: ITEM_IDS.CARROT, output: ITEM_IDS.COOKED_CARROT, seconds: 7 },
   { id: 'cooked_beetroot', input: ITEM_IDS.BEETROOT, output: ITEM_IDS.COOKED_BEETROOT, seconds: 7 },

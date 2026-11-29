@@ -39,7 +39,7 @@ import {
 } from '../shared/farming.js';
 import { waterSurfaceAt } from '../shared/water.js';
 import { ANIMAL_TIMING } from '../shared/animalFoods.js';
-import { offersForVillager, performTrade } from '../shared/trades.js';
+import { offersForVillager, performTrade, professionForVillager } from '../shared/trades.js';
 import {
   GAME_MODE_CREATIVE,
   GAME_MODE_LABELS,
@@ -48,7 +48,6 @@ import {
 } from '../shared/gameModes.js';
 import {
   advanceTimeOfDay,
-  cycleDurations,
   DEFAULT_DAY_MINUTES,
   DEFAULT_NIGHT_MINUTES,
   isDaytime,
@@ -65,10 +64,7 @@ import { buildTextureAssets } from '../render/TextureAtlas.js';
 import { createTextureArray, TerrainMaterials } from '../render/TerrainMaterials.js';
 import { Sky } from '../render/Sky.js';
 import { Weather } from '../render/Weather.js';
-import { Ambience, ambienceModeFor } from '../render/Ambience.js';
-import { Rainbow } from '../render/Rainbow.js';
 import { Viewmodel } from '../render/Viewmodel.js';
-import { BlockParticles } from '../render/BlockParticles.js';
 import { MenuPanorama } from '../render/MenuPanorama.js';
 import { HUD } from '../ui/HUD.js';
 import { normalizeMapPoint } from '../ui/minimap.js';
@@ -281,10 +277,7 @@ export class Game {
     this.materials = null;
     this.sky = null;
     this.weather = new Weather(this.scene);
-    this.ambience = new Ambience(this.scene);
-    this.rainbow = new Rainbow(this.scene);
-    this.blockParticles = new BlockParticles(this.scene, this.assets);
-    // Primed dynamite (flashing fuse blocks) and expanding explosion flashes.
+    // Primed TNT (flashing fuse blocks) and expanding explosion flashes.
     this.primedTnt = [];
     this.explosionFlashes = [];
     this.selection = null;
@@ -464,13 +457,6 @@ export class Game {
       this.settings.volume = value;
       this.applySettings(true);
     }, (value) => `${Math.round(value * 100)}%`);
-    this.bindSettingRange('settings-cycle-length', 'settings-cycle-length-value', (value) => {
-      const { dayMinutes, nightMinutes } = cycleDurations(value, DEFAULT_DAY_MINUTES);
-      this.settings.dayMinutes = dayMinutes;
-      this.settings.nightMinutes = nightMinutes;
-      this.applySettings(true);
-    }, (value) => `${value} мин день · ${value} мин ночь`);
-
     $('settings-debug').addEventListener('change', () => {
       this.settings.debug = $('settings-debug').checked;
       this.debugVisible = this.settings.debug;
@@ -669,10 +655,6 @@ export class Game {
   sanitizeSettings(raw, base) {
     const source = raw && typeof raw === 'object' ? raw : {};
     const fallback = base ?? DEFAULT_SETTINGS;
-    const cycle = cycleDurations(
-      source.dayMinutes ?? source.nightMinutes ?? fallback.dayMinutes,
-      DEFAULT_DAY_MINUTES,
-    );
     return {
       renderDistance: clamp(
         Math.round(Number(source.renderDistance ?? fallback.renderDistance)),
@@ -683,8 +665,9 @@ export class Game {
       sensitivity: clamp(Number(source.sensitivity ?? fallback.sensitivity), 0.3, 2.5),
       volume: clamp(Number(source.volume ?? fallback.volume), 0, 1),
       debug: Boolean(source.debug ?? fallback.debug),
-      dayMinutes: cycle.dayMinutes,
-      nightMinutes: cycle.nightMinutes,
+      // Vanilla uses a fixed 20-minute cycle (10 minutes of day, 10 of night).
+      dayMinutes: DEFAULT_DAY_MINUTES,
+      nightMinutes: DEFAULT_NIGHT_MINUTES,
     };
   }
 
@@ -712,7 +695,6 @@ export class Game {
       ['settings-fov', 'settings-fov-value', this.settings.fov, `${this.settings.fov}°`],
       ['settings-sensitivity', 'settings-sensitivity-value', this.settings.sensitivity, `${this.settings.sensitivity.toFixed(1)}×`],
       ['settings-volume', 'settings-volume-value', this.settings.volume, `${Math.round(this.settings.volume * 100)}%`],
-      ['settings-cycle-length', 'settings-cycle-length-value', this.settings.dayMinutes, `${this.settings.dayMinutes} мин день · ${this.settings.nightMinutes} мин ночь`],
     ];
     for (const [inputId, outputId, value, text] of values) {
       const input = $(inputId);
@@ -1424,14 +1406,14 @@ export class Game {
   }
 
   /* ------------------------------------------------------------------ */
-  /* Explosions: creepers and primed dynamite                            */
+  /* Explosions: creepers and primed TNT                            */
   /* ------------------------------------------------------------------ */
 
   /**
    * Detonates at (x, y, z): an expanding flash, a debris burst, synced
    * removal of every breakable block in the radius and splash damage that
    * falls off with distance. Bedrock, obsidian and fluids hold, and nearby
-   * dynamite chains instead of being destroyed.
+   * TNT chains instead of being destroyed.
    */
   explodeAt(x, y, z, { radius = 3.2, damage = 7, cause = 'взрыв' } = {}) {
     if (!this.world) return 0;
@@ -1467,9 +1449,6 @@ export class Game {
           // adopted as endless and pour into the crater instead of staying
           // frozen behind the wall that just blew up.
           this.fluids?.wake(bx, by, bz);
-          if (Math.random() < 0.8) {
-            this.blockParticles?.burst(bx + 0.5, by + 0.5, bz + 0.5, id, 6);
-          }
         }
       }
     }
@@ -1539,7 +1518,7 @@ export class Game {
     }
   }
 
-  /** Builds the little flashing box that stands in for a primed dynamite. */
+  /** Builds the little flashing box that stands in for a primed TNT. */
   createTntMesh(x, y, z) {
     const group = new THREE.Group();
     const body = new THREE.Mesh(
@@ -1556,7 +1535,7 @@ export class Game {
     return group;
   }
 
-  /** Turns a placed dynamite block into a flashing, ticking primed charge. */
+  /** Turns a placed TNT block into a flashing, ticking primed charge. */
   primeTntAt(x, y, z, fuse = 1.5) {
     if (!this.world || !this.scene) return false;
     if (this.world.getBlock(x, y, z) !== TNT_BLOCK) return false;
@@ -1737,7 +1716,6 @@ export class Game {
       this.containers?.remove?.(x, y, z);
     }
     if (id === 0 && oldId !== 0) {
-      this.blockParticles?.burst(x + 0.5, y + 0.5, z + 0.5, oldId);
       this.redstone?.onBlockRemoved(x, y, z, oldId);
     }
     this.redstone?.notify(x, y, z);
@@ -2203,7 +2181,7 @@ export class Game {
         if (target !== this.player) this.audio.playHit();
       };
       // Creeper detonations become real explosions: blocks fly apart as
-      // debris, nearby entities take splash damage, primed dynamite chains.
+      // debris, nearby entities take splash damage, primed TNT chains.
       this.entities.onExplode = (x, y, z, options) => this.explodeAt(x, y, z, options);
       this.selection = this.createSelectionBox();
 
@@ -2448,11 +2426,6 @@ export class Game {
     } else {
       const worldName = this.currentWorldName || 'Новый мир';
       this.hud.toast(`${worldName} · ${GAME_MODE_LABELS[this.gameMode]} · сид ${this.seedLabel}`, 2400);
-      // First join is the one moment we can make unmistakably magical.
-      this.hud.showWelcome?.('Мир проснулся', `${worldName} · оглянись, здесь всё живое`, 4600);
-      this.audio.tone({ frequency: 523.25, duration: 0.5, gain: 0.03, type: 'sine' });
-      this.audio.tone({ frequency: 659.25, duration: 0.6, gain: 0.027, type: 'sine', delay: 0.09 });
-      this.audio.tone({ frequency: 783.99, duration: 0.9, gain: 0.024, type: 'sine', delay: 0.18 });
     }
   }
 
@@ -2506,9 +2479,6 @@ export class Game {
       this.sky = null;
     }
     this.weather?.update(this.camera, null, 0);
-    this.ambience?.clear();
-    this.rainbow?.reset();
-    this.blockParticles?.clear();
     this.clearPrimedTnt();
     if (this.materials) {
       this.materials.dispose();
@@ -2676,7 +2646,8 @@ export class Game {
     this.tradeEntity = entity;
     this.tradeOffers = offersForVillager(entity);
     this.setState('trade');
-    this.tradeUI.open(entity.name || 'Житель', this.tradeOffers, this.inventory);
+    const profession = professionForVillager(entity);
+    this.tradeUI.open(`${profession.name} · ${entity.name || 'Житель'}`, this.tradeOffers, this.inventory);
     this.audio.playClick();
   }
 
@@ -3122,7 +3093,6 @@ export class Game {
     this.redstone?.notify(mining.x, mining.y, mining.z);
     this.fluids?.wake(mining.x, mining.y, mining.z);
     this.sendNetworkEdit(mining.x, mining.y, mining.z, 0);
-    this.blockParticles?.burst(mining.x + 0.5, mining.y + 0.5, mining.z + 0.5, block.id);
     this.audio.playBreak(block);
     if (block.id === CHEST_BLOCK) {
       const contents = this.containers.remove(mining.x, mining.y, mining.z);
@@ -3293,7 +3263,7 @@ export class Game {
     }
 
     if (item.use === 'ignite') {
-      // Flint and steel primes dynamite first; otherwise it opens the portal.
+      // Flint and steel primes TNT first; otherwise it opens the portal.
       if (target && target.id === TNT_BLOCK) {
         return this.primeTntAt(target.x, target.y, target.z, 1.5);
       }
@@ -3914,7 +3884,6 @@ export class Game {
       if (!this.setBlockSynced(part.x, part.y, part.z, part.id)) return;
       // A chest carried in by the player is empty by design, even in a village.
       if (part.id === CHEST_BLOCK) this.containers.markLooted(part.x, part.y, part.z);
-      this.blockParticles?.burst(part.x + 0.5, part.y + 0.5, part.z + 0.5, part.id, 8);
       this.redstone?.notify(part.x, part.y, part.z);
       if (getBlock(part.id).fluid) {
         this.fluids?.setSource(part.x, part.y, part.z, part.id);
@@ -4158,7 +4127,6 @@ export class Game {
     const dimension = dimensionAt(this.player.position.x, this.player.position.z);
     this.dimension = dimension;
     let weatherMode = null;
-    let biomeCategory = 'plains';
     if (dimension === 'overworld') {
       this.sky.clouds.visible = true;
       // Biomes tint the local atmosphere without erasing the day/night cycle:
@@ -4168,7 +4136,6 @@ export class Game {
         Math.floor(this.player.position.z),
       );
       const info = getBiomeInfo(biomeId);
-      biomeCategory = info.category;
       BIOME_FOG.setHex(info.fog);
       BIOME_SKY_TOP.setHex(info.skyTop);
       BIOME_SKY_HORIZON.setHex(info.skyHorizon);
@@ -4196,15 +4163,6 @@ export class Game {
       environment.daylight = nether ? 0.5 : 0.65;
     }
     this.weather?.update(this.camera, weatherMode, dt);
-    const ambienceMode = ambienceModeFor({
-      dimension,
-      category: biomeCategory,
-      daylight: environment.daylight,
-      weather: weatherMode,
-    });
-    this.ambience?.update(this.camera, ambienceMode, dt);
-    this.rainbow?.update(this.camera, weatherMode, environment.daylight, dt);
-    this.blockParticles?.update(dt);
     this.materials.update({
       fogColor: environment.fogColor,
       sunDir: environment.sunDir,
