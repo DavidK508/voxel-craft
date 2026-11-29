@@ -33,6 +33,8 @@
       "main.js",
       "preload.js",
       "index.html",
+      "build/logo.svg",
+      "build/logo.png",
       "src/**/*",
       "assets/models/**/*",
       "node_modules/three/build/three.module.js",

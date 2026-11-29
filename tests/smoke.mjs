@@ -3084,8 +3084,22 @@ await test('Menus use the Minecraft inventory and title-screen layout', () => {
     'armour belongs beside the character, above the backpack');
   assert.match(css, /grid-template-areas:\s*['"][\s\S]*?character craft extra/);
   assert.match(css, /\.menu-content\s*\{[^}]*background:\s*transparent/);
-  assert.match(css, /\.logo\s*\{[^}]*-webkit-text-stroke/);
   assert.match(css, /\.minimap\.map-open\s*\{/);
+});
+
+await test('title screen uses the packaged pixel logo', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8');
+  const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  const svg = readFileSync(new URL('../build/logo.svg', import.meta.url), 'utf8');
+
+  assert.match(html, /<h1 class="logo">[\s\S]*?<img class="logo-art" src="\/build\/logo\.svg" alt="VoxelCraft"/);
+  assert.match(css, /\.logo-art\s*\{[^}]*image-rendering:\s*pixelated/);
+  assert.match(svg, /<title id="title">VoxelCraft<\/title>/);
+  assert.match(svg, /fill="#f4f1e2"/, 'VOXEL has a stone-white face');
+  assert.match(svg, /fill="#74c444"/, 'CRAFT has a grass-green face');
+  assert.match(svg, /<path d="M\d+ \d+h14v14h-14z/, 'letters are built from crisp pixel blocks');
+  assert.ok(pkg.build.files.includes('build/logo.svg'), 'the logo ships with the app');
 });
 
 await test('crafted compass, clock and map report useful information', async () => {
