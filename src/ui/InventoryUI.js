@@ -17,9 +17,10 @@ import {
   getMaxStack,
   getToolInfo,
 } from '../shared/items.js';
+import { getLanguage, itemName, t } from '../shared/i18n.js';
 
 const ARMOR_SLOTS = ['head', 'chest', 'legs', 'feet'];
-const ARMOR_LABELS = { head: 'Шлем', chest: 'Нагрудник', legs: 'Поножи', feet: 'Ботинки' };
+const ARMOR_LABELS = { head: 'armor.head', chest: 'armor.chest', legs: 'armor.legs', feet: 'armor.feet' };
 
 const $ = (id) => document.getElementById(id);
 
@@ -126,7 +127,7 @@ export class InventoryUI {
     for (let i = 0; i < ARMOR_SLOTS.length; i++) {
       const element = this.createSlotElement('armor', i);
       element.classList.add('armor-slot');
-      element.title = ARMOR_LABELS[ARMOR_SLOTS[i]];
+      element.title = t(ARMOR_LABELS[ARMOR_SLOTS[i]]);
       element.dataset.armorSlot = ARMOR_SLOTS[i];
       this.armorSlotsEl?.appendChild(element);
       this.views.set(`armor:${i}`, this.decorateSlot(element));
@@ -253,7 +254,7 @@ export class InventoryUI {
       const blockA = a.placeBlock ? 0 : 1;
       const blockB = b.placeBlock ? 0 : 1;
       if (blockA !== blockB) return blockA - blockB;
-      return a.name.localeCompare(b.name, 'ru');
+      return itemName(a).localeCompare(itemName(b), getLanguage() === 'en' ? 'en' : 'ru');
     });
 
     for (const item of items) {
@@ -261,7 +262,7 @@ export class InventoryUI {
       slot.type = 'button';
       slot.className = 'creative-slot';
       slot.dataset.itemId = String(item.id);
-      slot.title = `${item.name} · ЛКМ — стак, ПКМ — один`;
+      slot.title = t('inv.slotTitle', { name: itemName(item) });
 
       const icon = document.createElement('div');
       icon.className = 'item-icon';
@@ -269,14 +270,14 @@ export class InventoryUI {
 
       const name = document.createElement('span');
       name.className = 'creative-slot-name';
-      name.textContent = item.name;
+      name.textContent = itemName(item);
 
       slot.append(icon, name);
       this.creativeGridEl.appendChild(slot);
     }
 
     if (this.creativeHintEl) {
-      this.creativeHintEl.textContent = `${items.length} предметов · ЛКМ — стак, ПКМ — один`;
+      this.creativeHintEl.textContent = t('inv.itemsCount', { count: items.length });
     }
   }
 
@@ -328,14 +329,14 @@ export class InventoryUI {
       const empty = document.createElement('div');
       empty.className = 'recipe-empty';
       empty.textContent = this.recipeFilter === 'all'
-        ? 'Для этой сетки рецептов нет.'
-        : 'В этой вкладке для текущей сетки рецептов нет.';
+        ? t('inv.noRecipesGrid')
+        : t('inv.noRecipesTab');
       this.recipeListEl.appendChild(empty);
     }
     if (this.recipeHintEl) {
       this.recipeHintEl.textContent = visible > 0
-        ? `${visible} рецептов · нажми, чтобы разложить`
-        : 'Открой верстак, чтобы увидеть рецепты 3×3';
+        ? t('inv.recipeCount', { count: visible })
+        : t('inv.openTable');
     }
   }
 
@@ -375,12 +376,12 @@ export class InventoryUI {
 
     const name = document.createElement('div');
     name.className = 'recipe-name';
-    name.textContent = getItem(recipe.output)?.name ?? recipe.id;
+    name.textContent = itemName(getItem(recipe.output)) || recipe.id;
 
     const need = document.createElement('div');
     need.className = 'recipe-need';
-    need.textContent = `${getItem(recipe.input)?.name ?? recipe.input} · ${recipe.seconds} сек`;
-    element.title = `Пожарть: ${name.textContent}\n${need.textContent}`;
+    need.textContent = `${itemName(getItem(recipe.input)) || recipe.input} · ${t('inv.seconds', { count: recipe.seconds })}`;
+    element.title = `${t('inv.cookTitle', { name: name.textContent })}\n${need.textContent}`;
 
     element.append(top, name, need);
     return element;
@@ -406,7 +407,7 @@ export class InventoryUI {
   createRecipeCard(recipe, placement) {
     const size = this.craftingSize;
     const resultItem = getItem(recipe.result.id);
-    const resultName = resultItem?.name ?? recipe.id;
+    const resultName = itemName(resultItem) || recipe.id;
 
     const element = document.createElement('button');
     element.type = 'button';
@@ -426,7 +427,7 @@ export class InventoryUI {
       if (candidates) {
         const id = candidates[0];
         setBackground(cellEl, this.assets.getIcon(id));
-        cellEl.title = candidates.map((candidate) => getItem(candidate)?.name ?? candidate).join(' / ');
+        cellEl.title = candidates.map((candidate) => itemName(getItem(candidate)) || candidate).join(' / ');
         cellEl.classList.add('filled');
       } else {
         cellEl.classList.add('empty');
@@ -467,12 +468,12 @@ export class InventoryUI {
     need.textContent = [...groups.values()]
       .map(({ candidates, count }) => {
         const label = candidates.length > 1
-          ? candidates.map((id) => getItem(id)?.name ?? id).join(' / ')
-          : (getItem(candidates[0])?.name ?? candidates[0]);
+          ? candidates.map((id) => itemName(getItem(id)) || id).join(' / ')
+          : (itemName(getItem(candidates[0])) || candidates[0]);
         return count > 1 ? `${label} ×${count}` : label;
       })
       .join(' · ');
-    element.title = `Создать: ${resultName}${recipe.result.count > 1 ? ` ×${recipe.result.count}` : ''}\n${need.textContent}`;
+    element.title = `${t('inv.createTitle', { name: resultName })}${recipe.result.count > 1 ? ` ×${recipe.result.count}` : ''}\n${need.textContent}`;
 
     element.append(top, name, need);
     return { element, recipe, placement };
@@ -640,23 +641,15 @@ export class InventoryUI {
     toggleHidden(this.cookingBookEl, !this.cookingMode);
     toggleHidden(this.chestAreaEl, !this.chestMode);
 
-    if (this.chestMode) {
-      this.titleEl.textContent = 'Сундук';
-      this.subtitleEl.textContent = 'Перетаскивайте предметы между сундуком и инвентарём.';
-    } else if (this.cookingMode) {
-      this.titleEl.textContent = options.pan ? 'Сковорода' : 'Печь';
-      this.subtitleEl.textContent = 'Положи продукт и топливо. Готовка идёт, пока это окно открыто.';
+    this.openSize = size;
+    this.openOptions = options;
+    this.updateHeader();
+    if (this.cookingMode) {
       this.resetCooking();
       this.buildCookingRecipeList();
     } else if (this.creative) {
-      this.titleEl.textContent = 'Креатив';
-      this.subtitleEl.textContent = 'Все блоки и предметы доступны. Нажми на предмет, чтобы добавить его в инвентарь.';
       this.buildCreativeGrid();
     } else {
-      this.titleEl.textContent = size === 3 ? 'Верстак' : 'Инвентарь';
-      this.subtitleEl.textContent = size === 3
-        ? 'Сетка 3×3. Собирай инструменты, блоки и еду.'
-        : '2×2 крафт. Открой верстак для сетки 3×3.';
       this.buildCraftingGrid();
       this.buildRecipeList();
     }
@@ -667,6 +660,44 @@ export class InventoryUI {
     this.refresh();
     this.preview?.setArmor(this.inventory.armor);
     this.preview?.start();
+  }
+
+  /** Title and subtitle depend on the panel that was opened, not its state. */
+  updateHeader() {
+    if (this.chestMode) {
+      this.titleEl.textContent = t('inv.chest');
+      this.subtitleEl.textContent = t('inv.chestSubtitle');
+    } else if (this.cookingMode) {
+      this.titleEl.textContent = t(this.openOptions?.pan ? 'inv.pan' : 'inv.furnace');
+      this.subtitleEl.textContent = t('inv.cookingSubtitle');
+    } else if (this.creative) {
+      this.titleEl.textContent = t('inv.creative');
+      this.subtitleEl.textContent = t('inv.creativeSubtitle');
+    } else {
+      const table = this.openSize === 3;
+      this.titleEl.textContent = t(table ? 'inv.table' : 'inv.title');
+      this.subtitleEl.textContent = t(table ? 'inv.grid3' : 'inv.subtitle');
+    }
+    this.refreshArmorTitles();
+  }
+
+  refreshArmorTitles() {
+    for (const element of this.armorSlotsEl?.children ?? []) {
+      const slot = element.dataset.armorSlot;
+      if (slot && ARMOR_LABELS[slot]) element.title = t(ARMOR_LABELS[slot]);
+    }
+  }
+
+  /** Rebuilds every generated label after a language switch. */
+  refreshLanguage() {
+    this.updateHeader();
+    this.creativeBuilt = false;
+    if (!this.openState) return;
+    if (this.creative) this.buildCreativeGrid();
+    if (!this.cookingMode && !this.chestMode && !this.creative) this.buildRecipeList();
+    if (this.cookingMode) this.buildCookingRecipeList();
+    this.lastHoverKey = null;
+    this.render();
   }
 
   close() {
@@ -850,13 +881,13 @@ export class InventoryUI {
     if (this.cookingProgressEl) this.cookingProgressEl.style.width = `${progress * 100}%`;
     if (this.cookingFuelFillEl) this.cookingFuelFillEl.style.width = `${fuel * 100}%`;
 
-    let status = 'Положите продукт и топливо';
+    let status = t('inv.cookingStatus');
     if (recipe && !this.cooking.getSlot(COOKING_SLOTS.FUEL) && fuel <= 0) {
-      status = 'Нужно топливо: уголь, доски, бревно или палка';
+      status = t('inv.statusNeedFuel');
     } else if (recipe && !this.cooking.canStoreOutput(recipe.output)) {
-      status = 'Освободите слот готовки';
+      status = t('inv.statusFreeOutput');
     } else if (recipe) {
-      status = `Жарим: ${getItem(recipe.output)?.name ?? recipe.id}`;
+      status = t('inv.statusCooking', { name: itemName(getItem(recipe.output)) || recipe.id });
     }
     if (this.cookingStatusEl && this.cookingStatusEl.textContent !== status) {
       this.cookingStatusEl.textContent = status;
@@ -907,32 +938,32 @@ export class InventoryUI {
 
     const item = getItem(stack.id);
     const lines = [];
-    lines.push(`<strong>${escapeHtml(item?.name ?? 'Неизвестный предмет')}</strong>`);
+    lines.push(`<strong>${escapeHtml(item ? itemName(item) : t('inv.unknown'))}</strong>`);
     if (item?.tool) {
       const tool = item.tool;
       const durability = stack.durability !== undefined ? stack.durability : tool.durability;
-      lines.push(`<span>Инструмент · уровень ${tool.tier} · скорость ×${tool.speed}</span>`);
-      lines.push(`<span>Прочность: ${durability} / ${tool.durability}</span>`);
+      lines.push(`<span>${t('inv.toolLine', { tier: tool.tier, speed: tool.speed })}</span>`);
+      lines.push(`<span>${t('inv.durability', { value: durability, max: tool.durability })}</span>`);
     } else if (item?.armor) {
       const armor = item.armor;
       const durability = stack.durability !== undefined ? stack.durability : armor.durability;
-      lines.push(`<span>Броня · ${ARMOR_LABELS[armor.slot] ?? armor.slot} · защита +${armor.defense}</span>`);
-      lines.push(`<span>Прочность: ${durability} / ${armor.durability}</span>`);
+      lines.push(`<span>${t('inv.armorLine', { slot: t(ARMOR_LABELS[armor.slot] ?? 'inv.armor'), defense: armor.defense })}</span>`);
+      lines.push(`<span>${t('inv.durability', { value: durability, max: armor.durability })}</span>`);
     } else if (item?.food) {
-      lines.push(`<span>Еда · насыщение +${item.food.nutrition}</span>`);
-      if (item.food.regeneration) lines.push(`<span>Регенерация +${item.food.regeneration}</span>`);
+      lines.push(`<span>${t('inv.foodLine', { nutrition: item.food.nutrition })}</span>`);
+      if (item.food.regeneration) lines.push(`<span>${t('inv.regenLine', { value: item.food.regeneration })}</span>`);
     } else if (item?.placeBlock) {
-      lines.push('<span>Строительный блок</span>');
+      lines.push(`<span>${t('inv.buildingBlock')}</span>`);
     }
     if (this.cookingMode && kind === 'cook') {
-      if (index === COOKING_SLOTS.INPUT) lines.push('<span>Продукт для жарки</span>');
+      if (index === COOKING_SLOTS.INPUT) lines.push(`<span>${t('inv.cookingInput')}</span>`);
       if (index === COOKING_SLOTS.FUEL) {
         const seconds = getFuelSeconds(stack.id);
-        if (seconds > 0) lines.push(`<span>Топливо · ${seconds} сек за штуку</span>`);
+        if (seconds > 0) lines.push(`<span>${t('inv.fuelLine', { seconds })}</span>`);
       }
-      if (index === COOKING_SLOTS.OUTPUT) lines.push('<span>Готовое блюдо</span>');
+      if (index === COOKING_SLOTS.OUTPUT) lines.push(`<span>${t('inv.cookingOutput')}</span>`);
     }
-    if (stack.count > 1) lines.push(`<span>Количество: ${stack.count}</span>`);
+    if (stack.count > 1) lines.push(`<span>${t('inv.count', { count: stack.count })}</span>`);
     this.tooltipEl.innerHTML = lines.join('');
     this.tooltipEl.classList.remove('hidden');
     this.positionTooltip();

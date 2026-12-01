@@ -1,4 +1,5 @@
 import { SEA_LEVEL } from '../shared/constants.js';
+import { t } from '../shared/i18n.js';
 import { WATER_BLOCK_ID, isWaterBlock } from '../shared/water.js';
 import { BIOME } from '../world/generator.js';
 
@@ -132,15 +133,15 @@ export function sampleTerrain(
 export function mapMarkers(state) {
   const markers = [];
   const spawn = normalizeMapPoint(state?.spawn);
-  if (spawn) markers.push({ type: 'spawn', ...spawn, label: 'Спавн', color: '#8be08a' });
+  if (spawn) markers.push({ type: 'spawn', ...spawn, label: t('map.spawn'), color: '#8be08a' });
 
   const death = normalizeMapPoint(state?.lastDeath);
-  if (death) markers.push({ type: 'death', ...death, label: 'Смерть', color: '#ff6b6b' });
+  if (death) markers.push({ type: 'death', ...death, label: t('map.death'), color: '#ff6b6b' });
 
   const players = Array.isArray(state?.players) ? state.players : [];
   players.forEach((player, index) => {
     const color = player.color || playerColor(player.id ?? index, index);
-    const name = player.name || 'Игрок';
+    const name = player.name || t('map.player');
     const remoteSpawn = normalizeMapPoint(player.spawn);
     if (remoteSpawn) {
       markers.push({ type: 'spawn', ...remoteSpawn, label: name, color, remote: true });

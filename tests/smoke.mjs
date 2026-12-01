@@ -123,6 +123,21 @@ import {
   sampleTerrain,
   terrainColorAt,
 } from '../src/ui/minimap.js';
+import {
+  appearanceName,
+  biomeName,
+  causeName,
+  cropName,
+  directionName,
+  entityName,
+  gameModeName,
+  getLanguage,
+  itemName,
+  professionName,
+  setLanguage,
+  t,
+  worldCount,
+} from '../src/shared/i18n.js';
 
 const results = [];
 let failed = 0;
@@ -3364,6 +3379,82 @@ await test('title screen runs a pixel panorama and a quiet menu theme', async ()
   const beforeFade = rects.length;
   drawPanoramaFrame(ctx, SCENE_DURATION - SCENE_FADE / 2, 480, 270);
   assert.ok(rects.length > beforeFade * 1.5, 'a cross-fade draws both biomes');
+});
+
+await test('language switch translates UI chrome and registry names', () => {
+  assert.equal(getLanguage(), 'ru', 'Russian stays the default language');
+
+  assert.equal(t('menu.newWorld'), 'Создать новый мир');
+  assert.equal(t('hud.online'), 'Онлайн');
+  assert.equal(itemName(getItem(1)), 'Камень');
+  assert.equal(cropName(CROPS[0]), 'Пшеница');
+  assert.equal(professionName(VILLAGER_PROFESSIONS[0]), 'Фермер');
+  assert.equal(directionName('north'), 'север');
+  assert.equal(worldCount(1), '1 мир');
+  assert.equal(worldCount(3), '3 мира');
+  assert.equal(worldCount(5), '5 миров');
+  assert.equal(worldCount(21), '21 мир');
+
+  assert.equal(setLanguage('en'), 'en');
+  assert.equal(getLanguage(), 'en');
+  assert.equal(t('menu.newWorld'), 'Create New World');
+  assert.equal(t('hud.online'), 'Online');
+  assert.equal(t('world.count', { count: 3 }), '3 worlds');
+  assert.equal(itemName(getItem(1)), 'Stone');
+  assert.equal(itemName(getItem(316)), 'Golden Pickaxe');
+  assert.equal(entityName({ type: 'zombie', name: 'Зомби' }), 'Zombie');
+  assert.equal(biomeName(getBiomeInfo(BIOME.FOREST)), 'Forest');
+  assert.equal(professionName(VILLAGER_PROFESSIONS[0]), 'Farmer');
+  assert.equal(cropName(CROPS[0]), 'Wheat');
+  assert.equal(gameModeName('survival', 'Выживание'), 'Survival');
+  assert.equal(directionName('north'), 'north');
+  assert.equal(causeName('падение с высоты'), 'fall damage');
+  assert.equal(causeName('игрок Alex'), 'player Alex');
+  assert.equal(appearanceName({ id: 'blue', name: 'Синий' }), 'Blue');
+  assert.equal(worldCount(5), '5 worlds');
+
+  setLanguage('ru');
+  assert.equal(getLanguage(), 'ru');
+  assert.equal(t('menu.newWorld'), 'Создать новый мир');
+  assert.equal(itemName(getItem(1)), 'Камень');
+  assert.equal(causeName('падение с высоты'), 'падение с высоты');
+});
+
+await test('minimap markers and HUD hints follow the selected language', () => {
+  const state = {
+    spawn: { x: 1, y: 64, z: 2 },
+    lastDeath: { x: 3, y: 64, z: 4 },
+    players: [{ x: 5, y: 64, z: 6 }],
+  };
+
+  let markers = mapMarkers(state);
+  assert.equal(markers.find((marker) => marker.type === 'spawn').label, 'Спавн');
+  assert.equal(markers.find((marker) => marker.type === 'death').label, 'Смерть');
+  assert.equal(markers.find((marker) => marker.type === 'player').label, 'Игрок');
+
+  setLanguage('en');
+  markers = mapMarkers(state);
+  assert.equal(markers.find((marker) => marker.type === 'spawn').label, 'Spawn');
+  assert.equal(markers.find((marker) => marker.type === 'death').label, 'Death');
+  assert.equal(markers.find((marker) => marker.type === 'player').label, 'Player');
+
+  const hud = Object.create(HUD.prototype);
+  const hints = [];
+  hud.setHint = (text) => hints.push(text);
+  hud.setHeldTool(300);
+  assert.match(hints.at(-1), /Pickaxe/);
+  hud.setHeldTool(ITEM_IDS.WHEAT_SEEDS);
+  assert.match(hints.at(-1), /Wheat/);
+
+  hud.biomeEl = { textContent: '' };
+  hud.coordsEl = { textContent: '' };
+  hud.updateLocation(getBiomeInfo(BIOME.FOREST), { x: 1, y: 64, z: 2 });
+  assert.equal(hud.biomeEl.textContent, 'Forest');
+
+  setLanguage('ru');
+  hud.refreshLanguage();
+  assert.equal(hud.biomeEl.textContent, 'Лес', 'refreshLanguage rewrites the biome label');
+  assert.match(hints.at(-1), /Пшеница/);
 });
 
 console.log(`\n${results.length - failed}/${results.length} tests passed.`);

@@ -1,4 +1,7 @@
 import { Game } from './game/Game.js';
+import { initI18n, t } from './shared/i18n.js';
+
+initI18n();
 
 let fatalShown = false;
 
@@ -15,11 +18,11 @@ function showFatal(error) {
 }
 
 window.addEventListener('error', (event) => {
-  showFatal(event.error ?? event.message ?? 'Неизвестная ошибка');
+  showFatal(event.error ?? event.message ?? t('common.unknownError'));
 });
 
 window.addEventListener('unhandledrejection', (event) => {
-  showFatal(event.reason ?? 'Необработанный Promise rejection');
+  showFatal(event.reason ?? t('common.unhandledRejection'));
 });
 
 try {

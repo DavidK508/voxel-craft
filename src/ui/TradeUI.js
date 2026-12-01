@@ -1,5 +1,6 @@
 import { getItem } from '../shared/items.js';
 import { countItem, describeOffer } from '../shared/trades.js';
+import { itemName, t } from '../shared/i18n.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -23,6 +24,7 @@ export class TradeUI {
     this.inventory = null;
     this.offers = [];
     this.openState = false;
+    this.villagerName = '';
 
     this.closeButton?.addEventListener('click', () => this.onClose?.());
     this.listEl?.addEventListener('click', (event) => {
@@ -38,8 +40,8 @@ export class TradeUI {
     if (!this.screen) return;
     this.offers = offers ?? [];
     this.inventory = inventory;
-    if (this.titleEl) this.titleEl.textContent = `Торговля: ${name || 'Житель'}`;
-    if (this.subtitleEl) this.subtitleEl.textContent = 'Нажми на предложение, чтобы обменять предметы.';
+    this.villagerName = name || t('trade.villager');
+    this.updateHeader();
     this.openState = true;
     this.screen.classList.remove('hidden');
     this.render();
@@ -63,7 +65,7 @@ export class TradeUI {
       giveIcon.className = 'item-icon';
       setBackground(giveIcon, this.assets?.getIcon(offer.give.id));
       const giveText = document.createElement('span');
-      giveText.textContent = `${offer.give.count} × ${getItem(offer.give.id)?.name ?? '?'}`;
+      giveText.textContent = `${offer.give.count} × ${itemName(getItem(offer.give.id)) || '?'}`;
       give.append(giveIcon, giveText);
 
       const arrow = document.createElement('div');
@@ -76,12 +78,22 @@ export class TradeUI {
       getIcon.className = 'item-icon';
       setBackground(getIcon, this.assets?.getIcon(offer.get.id));
       const getText = document.createElement('span');
-      getText.textContent = `${offer.get.count} × ${getItem(offer.get.id)?.name ?? '?'}`;
+      getText.textContent = `${offer.get.count} × ${itemName(getItem(offer.get.id)) || '?'}`;
       get.append(getIcon, getText);
 
       card.append(give, arrow, get);
       this.listEl.appendChild(card);
     }
+  }
+
+  updateHeader() {
+    if (this.titleEl) this.titleEl.textContent = t('trade.title', { name: this.villagerName });
+    if (this.subtitleEl) this.subtitleEl.textContent = t('trade.subtitle');
+  }
+
+  refreshLanguage() {
+    this.updateHeader();
+    if (this.openState) this.render();
   }
 
   close() {

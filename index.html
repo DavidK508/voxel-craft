@@ -31,41 +31,41 @@
         </div>
 
         <div class="menu-actions">
-          <button id="btn-new" class="mc-button primary">Создать новый мир</button>
-          <button id="btn-network" class="mc-button">Играть по сети</button>
-          <button id="btn-character" class="mc-button">Персонаж</button>
-          <button id="btn-menu-settings" class="mc-button">Настройки</button>
-          <button id="btn-quit" class="mc-button">Выйти</button>
+          <button id="btn-new" class="mc-button primary" data-i18n="menu.newWorld">Создать новый мир</button>
+          <button id="btn-network" class="mc-button" data-i18n="menu.network">Играть по сети</button>
+          <button id="btn-character" class="mc-button" data-i18n="menu.character">Персонаж</button>
+          <button id="btn-menu-settings" class="mc-button" data-i18n="menu.settings">Настройки</button>
+          <button id="btn-quit" class="mc-button" data-i18n="menu.quit">Выйти</button>
         </div>
 
         <div class="world-panel">
           <div class="world-panel-head">
-            <h3>Мои миры</h3>
-            <span id="world-list-hint">Выбери мир и нажми «Играть»</span>
+            <h3 data-i18n="menu.myWorlds">Мои миры</h3>
+            <span id="world-list-hint" data-i18n="menu.worldHint">Выбери мир и нажми «Играть»</span>
           </div>
           <div id="world-list" class="world-list">
-            <div class="world-empty">Пока нет миров. Нажми «Создать новый мир».</div>
+            <div class="world-empty" data-i18n="menu.empty">Пока нет миров. Нажми «Создать новый мир».</div>
           </div>
           <div class="world-panel-actions">
-            <button id="btn-play-world" class="mc-button primary" disabled>Играть</button>
-            <button id="btn-delete-world" class="mc-button danger" disabled>Удалить мир</button>
+            <button id="btn-play-world" class="mc-button primary" data-i18n="menu.play" disabled>Играть</button>
+            <button id="btn-delete-world" class="mc-button danger" data-i18n="menu.deleteWorld" disabled>Удалить мир</button>
           </div>
         </div>
 
         <div class="menu-footer">
           <div class="controls-card">
-            <h3>Управление</h3>
+            <h3 data-i18n="menu.controls">Управление</h3>
             <div class="controls-grid">
-              <span><kbd>W A S D</kbd> движение</span>
-              <span><kbd>Space</kbd> прыжок / плыть</span>
-              <span><kbd>Shift</kbd> красться</span>
-              <span><kbd>Ctrl</kbd> бежать</span>
-              <span><kbd>ЛКМ</kbd> ломать</span>
-              <span><kbd>ПКМ</kbd> ставить / есть</span>
-              <span><kbd>1-9</kbd> слот</span>
-              <span><kbd>E</kbd> инвентарь</span>
-              <span><kbd>F3</kbd> отладка</span>
-              <span><kbd>Esc</kbd> пауза</span>
+              <span><kbd>W A S D</kbd> <span data-i18n="menu.move">движение</span></span>
+              <span><kbd>Space</kbd> <span data-i18n="menu.jump">прыжок / плыть</span></span>
+              <span><kbd>Shift</kbd> <span data-i18n="menu.sneak">красться</span></span>
+              <span><kbd>Ctrl</kbd> <span data-i18n="menu.sprint">бежать</span></span>
+              <span><kbd>ЛКМ</kbd> <span data-i18n="menu.break">ломать</span></span>
+              <span><kbd>ПКМ</kbd> <span data-i18n="menu.place">ставить / есть</span></span>
+              <span><kbd>1-9</kbd> <span data-i18n="menu.slot">слот</span></span>
+              <span><kbd>E</kbd> <span data-i18n="menu.inventory">инвентарь</span></span>
+              <span><kbd>F3</kbd> <span data-i18n="menu.debug">отладка</span></span>
+              <span><kbd>Esc</kbd> <span data-i18n="menu.pause">пауза</span></span>
             </div>
           </div>
           <div class="version-card">
@@ -78,43 +78,43 @@
     <!-- New world dialog -->
     <section id="new-world" class="screen modal-screen hidden">
       <div class="modal-card">
-        <h2>Новый мир</h2>
+        <h2 data-i18n="newWorld.title">Новый мир</h2>
         <label class="field">
-          <span>Название мира</span>
-          <input id="world-name-input" type="text" maxlength="48" placeholder="Мир 1" autocomplete="off">
+          <span data-i18n="newWorld.name">Название мира</span>
+          <input id="world-name-input" type="text" maxlength="48" placeholder="Мир 1" data-i18n-placeholder="newWorld.namePlaceholder" autocomplete="off">
         </label>
         <label class="field">
-          <span>Сид мира</span>
-          <input id="seed-input" type="text" maxlength="32" placeholder="оставьте пустым для случайного" autocomplete="off">
+          <span data-i18n="newWorld.seed">Сид мира</span>
+          <input id="seed-input" type="text" maxlength="32" placeholder="оставьте пустым для случайного" data-i18n-placeholder="newWorld.seedPlaceholder" autocomplete="off">
         </label>
         <div class="field mode-field">
-          <span>Режим игры</span>
-          <div class="mode-options" role="radiogroup" aria-label="Режим игры">
+          <span data-i18n="newWorld.mode">Режим игры</span>
+          <div class="mode-options" role="radiogroup" aria-label="Режим игры" data-i18n-aria-label="newWorld.mode">
             <label class="mode-option">
               <input type="radio" name="game-mode" value="survival" checked>
-              <span class="mode-option-title">Выживание</span>
-              <small>Здоровье, голод, добыча ресурсов и крафт.</small>
+              <span class="mode-option-title" data-i18n="newWorld.survival">Выживание</span>
+              <small data-i18n="newWorld.survivalHint">Здоровье, голод, добыча ресурсов и крафт.</small>
             </label>
             <label class="mode-option">
               <input type="radio" name="game-mode" value="creative">
-              <span class="mode-option-title">Креатив</span>
-              <small>Полёт, бессмертие, мгновенная добыча и все блоки в каталоге.</small>
+              <span class="mode-option-title" data-i18n="newWorld.creative">Креатив</span>
+              <small data-i18n="newWorld.creativeHint">Полёт, бессмертие, мгновенная добыча и все блоки в каталоге.</small>
             </label>
           </div>
         </div>
         <label class="field">
-          <span>Дальность прорисовки</span>
+          <span data-i18n="newWorld.renderDistance">Дальность прорисовки</span>
           <input id="render-distance" type="range" min="3" max="12" step="1" value="6">
           <output id="render-distance-value">6 чанков</output>
         </label>
         <label class="field">
-          <span>Чувствительность мыши</span>
+          <span data-i18n="newWorld.sensitivity">Чувствительность мыши</span>
           <input id="sensitivity" type="range" min="0.3" max="2.5" step="0.1" value="1">
           <output id="sensitivity-value">1.0×</output>
         </label>
         <div class="modal-actions">
-          <button id="btn-create" class="mc-button primary">Создать и играть</button>
-          <button id="btn-new-cancel" class="mc-button">Назад</button>
+          <button id="btn-create" class="mc-button primary" data-i18n="newWorld.create">Создать и играть</button>
+          <button id="btn-new-cancel" class="mc-button" data-i18n="common.back">Назад</button>
         </div>
       </div>
     </section>
@@ -122,36 +122,36 @@
     <!-- Character creator, shown before a world starts -->
     <section id="character-screen" class="screen modal-screen hidden">
       <div class="modal-card character-card">
-        <h2>Твой персонаж</h2>
-        <p class="character-hint">Имя и внешность увидят другие игроки в сети.</p>
+        <h2 data-i18n="character.title">Твой персонаж</h2>
+        <p class="character-hint" data-i18n="character.hint">Имя и внешность увидят другие игроки в сети.</p>
         <div class="character-layout">
-          <div id="character-create-preview" class="character-create-preview" title="Предпросмотр персонажа"></div>
+          <div id="character-create-preview" class="character-create-preview" title="Предпросмотр персонажа" data-i18n-title="character.preview"></div>
           <div class="character-options">
             <label class="field">
-              <span>Имя</span>
-              <input id="character-name" type="text" maxlength="32" placeholder="Игрок" autocomplete="off">
+              <span data-i18n="character.name">Имя</span>
+              <input id="character-name" type="text" maxlength="32" placeholder="Игрок" data-i18n-placeholder="character.player" autocomplete="off">
             </label>
             <div class="field">
-              <span>Одежда</span>
+              <span data-i18n="character.outfit">Одежда</span>
               <div id="character-outfits" class="appearance-options"></div>
             </div>
             <div class="field">
-              <span>Внешность</span>
+              <span data-i18n="character.skin">Внешность</span>
               <div id="character-skins" class="appearance-options"></div>
             </div>
             <div class="field">
-              <span>Стрижка</span>
+              <span data-i18n="character.hairStyle">Стрижка</span>
               <div id="character-hairstyles" class="appearance-options"></div>
             </div>
             <div class="field">
-              <span>Цвет волос</span>
+              <span data-i18n="character.hairColor">Цвет волос</span>
               <div id="character-hair-colors" class="appearance-options"></div>
             </div>
           </div>
         </div>
         <div class="modal-actions">
-          <button id="btn-character-continue" class="mc-button primary">В мир</button>
-          <button id="btn-character-back" class="mc-button">Назад</button>
+          <button id="btn-character-continue" class="mc-button primary" data-i18n="character.continue">В мир</button>
+          <button id="btn-character-back" class="mc-button" data-i18n="common.back">Назад</button>
         </div>
       </div>
     </section>
@@ -159,29 +159,29 @@
     <!-- LAN multiplayer -->
     <section id="network-screen" class="screen modal-screen hidden">
       <div class="modal-card network-card">
-        <h2>Играть по сети</h2>
-        <p class="network-hint">
+        <h2 data-i18n="network.title">Играть по сети</h2>
+        <p class="network-hint" data-i18n="network.hint">
           Один игрок создаёт сервер, остальные подключаются по его адресу в локальной сети.
         </p>
         <label class="field">
-          <span>Ваше имя</span>
-          <input id="lan-name" type="text" maxlength="32" placeholder="Игрок" autocomplete="off">
+          <span data-i18n="network.yourName">Ваше имя</span>
+          <input id="lan-name" type="text" maxlength="32" placeholder="Игрок" data-i18n-placeholder="network.player" autocomplete="off">
         </label>
         <label class="field">
-          <span>Порт</span>
+          <span data-i18n="network.port">Порт</span>
           <input id="lan-port" type="number" min="1024" max="65535" step="1" value="25565">
         </label>
         <div class="modal-actions">
-          <button id="btn-lan-host" class="mc-button primary">Создать сервер</button>
+          <button id="btn-lan-host" class="mc-button primary" data-i18n="network.host">Создать сервер</button>
         </div>
-        <div class="network-divider"><span>или подключиться</span></div>
+        <div class="network-divider"><span data-i18n="network.orJoin">или подключиться</span></div>
         <label class="field">
-          <span>Адрес сервера</span>
+          <span data-i18n="network.address">Адрес сервера</span>
           <input id="lan-address" type="text" maxlength="64" placeholder="192.168.1.10" autocomplete="off">
         </label>
         <div class="modal-actions">
-          <button id="btn-lan-join" class="mc-button primary">Подключиться</button>
-          <button id="btn-lan-back" class="mc-button">Назад</button>
+          <button id="btn-lan-join" class="mc-button primary" data-i18n="network.join">Подключиться</button>
+          <button id="btn-lan-back" class="mc-button" data-i18n="common.back">Назад</button>
         </div>
         <div id="lan-status" class="network-status">Сервер ещё не запущен.</div>
       </div>
@@ -193,7 +193,7 @@
         <div class="loading-title">Загрузка мира</div>
         <div class="loading-bar"><div id="loading-progress"></div></div>
         <div id="loading-status" class="loading-status">Создаём чанки…</div>
-        <div class="loading-hint">Бесконечный мир собирается по кусочкам. Подожди немного — уже почти готово.</div>
+        <div class="loading-hint" data-i18n="loading.hint">Бесконечный мир собирается по кусочкам. Подожди немного — уже почти готово.</div>
       </div>
     </section>
 
@@ -203,7 +203,7 @@
       <div class="hud-left-stack">
         <div id="debug" class="debug hidden"></div>
         <div id="player-list" class="player-list hidden">
-          <div id="player-list-header" class="player-list-header">Онлайн</div>
+          <div id="player-list-header" class="player-list-header" data-i18n="hud.online">Онлайн</div>
           <div id="player-list-items" class="player-list-items"></div>
         </div>
       </div>
@@ -215,12 +215,12 @@
       </div>
 
       <div id="minimap" class="minimap hidden">
-        <div class="minimap-title">КАРТА</div>
+        <div class="minimap-title" data-i18n="hud.map">КАРТА</div>
         <canvas id="minimap-canvas" width="176" height="176"></canvas>
         <div class="minimap-legend">
-          <span><i class="spawn"></i>спавн</span>
-          <span><i class="death"></i>смерть</span>
-          <span><i class="remote"></i>игроки</span>
+          <span><i class="spawn"></i><span data-i18n="hud.spawn">спавн</span></span>
+          <span><i class="death"></i><span data-i18n="hud.death">смерть</span></span>
+          <span><i class="remote"></i><span data-i18n="hud.players">игроки</span></span>
         </div>
       </div>
 
@@ -253,12 +253,12 @@
             <h2 id="inventory-title">Инвентарь</h2>
             <p id="inventory-subtitle">2×2 крафт. Открой верстак для сетки 3×3.</p>
           </div>
-          <button id="btn-inventory-close" class="icon-button" title="Закрыть (E)">×</button>
+          <button id="btn-inventory-close" class="icon-button" title="Закрыть (E)" data-i18n-title="inv.close">×</button>
         </div>
         <div class="inventory-body">
-          <div id="character-preview" class="character-preview" title="Ваш персонаж и надет броня"></div>
+          <div id="character-preview" class="character-preview" title="Ваш персонаж и надет броня" data-i18n-title="inv.character"></div>
           <div class="armor-row">
-            <span class="armor-label">Броня</span>
+            <span class="armor-label" data-i18n="inv.armor">Броня</span>
             <div id="armor-slots" class="armor-slots"></div>
           </div>
           <div id="crafting-area" class="crafting-area">
@@ -267,25 +267,25 @@
             <div id="craft-result-slot" class="slot result-slot" data-craft-result="true"></div>
           </div>
           <div id="chest-area" class="chest-area hidden">
-            <div class="chest-title">Сундук · 27 слотов</div>
+            <div class="chest-title" data-i18n="inv.chestTitle">Сундук · 27 слотов</div>
             <div id="chest-grid" class="chest-grid"></div>
           </div>
           <div id="cooking-area" class="cooking-area hidden">
             <div class="cooking-slots">
-              <div class="cooking-slot-label">Продукт</div>
+              <div class="cooking-slot-label" data-i18n="inv.product">Продукт</div>
               <div id="cooking-input-slot" class="slot"></div>
               <div class="cook-arrow">➜</div>
               <div id="cooking-output-slot" class="slot result-slot"></div>
-              <div class="cooking-slot-label">Топливо</div>
+              <div class="cooking-slot-label" data-i18n="inv.fuel">Топливо</div>
               <div id="cooking-fuel-slot" class="slot"></div>
             </div>
             <div class="cooking-meters">
               <div class="cooking-meter">
-                <span>Готовка</span>
+                <span data-i18n="inv.cooking">Готовка</span>
                 <div class="meter-track"><i id="cooking-progress-fill"></i></div>
               </div>
               <div class="cooking-meter">
-                <span>Топливо</span>
+                <span data-i18n="inv.fuel">Топливо</span>
                 <div class="meter-track fuel"><i id="cooking-fuel-fill"></i></div>
               </div>
             </div>
@@ -297,37 +297,37 @@
         </div>
         <div id="creative-panel" class="creative-panel hidden">
           <div class="creative-head">
-            <h3>Каталог креатива</h3>
+            <h3 data-i18n="inv.creativeTitle">Каталог креатива</h3>
             <span id="creative-hint">ЛКМ — стак, ПКМ — один</span>
           </div>
           <div id="creative-grid" class="creative-grid"></div>
         </div>
         <div id="crafting-book" class="recipe-book">
           <div class="recipe-book-head">
-            <h3>Рецепты</h3>
+            <h3 data-i18n="inv.recipes">Рецепты</h3>
             <span id="recipe-hint">Нажми на рецепт — ингредиенты разложатся в сетку</span>
           </div>
-          <div id="recipe-tabs" class="recipe-tabs" role="tablist" aria-label="Категории рецептов">
-            <button type="button" class="recipe-tab active" data-recipe-filter="all">Все</button>
-            <button type="button" class="recipe-tab" data-recipe-filter="building">Блоки</button>
-            <button type="button" class="recipe-tab" data-recipe-filter="redstone">Редстоун</button>
-            <button type="button" class="recipe-tab" data-recipe-filter="food">Еда</button>
-            <button type="button" class="recipe-tab" data-recipe-filter="gear">Снаряжение</button>
-            <button type="button" class="recipe-tab" data-recipe-filter="misc">Разное</button>
+          <div id="recipe-tabs" class="recipe-tabs" role="tablist" aria-label="Категории рецептов" data-i18n-aria-label="inv.recipes">
+            <button type="button" class="recipe-tab active" data-recipe-filter="all" data-i18n="inv.recipeAll">Все</button>
+            <button type="button" class="recipe-tab" data-recipe-filter="building" data-i18n="inv.recipeBuilding">Блоки</button>
+            <button type="button" class="recipe-tab" data-recipe-filter="redstone" data-i18n="inv.recipeRedstone">Редстоун</button>
+            <button type="button" class="recipe-tab" data-recipe-filter="food" data-i18n="inv.recipeFood">Еда</button>
+            <button type="button" class="recipe-tab" data-recipe-filter="gear" data-i18n="inv.recipeGear">Снаряжение</button>
+            <button type="button" class="recipe-tab" data-recipe-filter="misc" data-i18n="inv.recipeMisc">Разное</button>
           </div>
           <div id="recipe-list" class="recipe-list"></div>
         </div>
         <div id="cooking-book" class="recipe-book cooking-book hidden">
           <div class="recipe-book-head">
-            <h3>Что можно пожарить</h3>
-            <span>Нажми на блюдо — продукт и топливо добавятся автоматически</span>
+            <h3 data-i18n="inv.cookingBookTitle">Что можно пожарить</h3>
+            <span data-i18n="inv.cookingBookHint">Нажми на блюдо — продукт и топливо добавятся автоматически</span>
           </div>
           <div id="cooking-recipe-list" class="recipe-list"></div>
         </div>
         <div class="inventory-hotbar">
           <div id="inventory-hotbar" class="inventory-grid hotbar-grid"></div>
         </div>
-        <div class="inventory-tip">ЛКМ — взять/положить · ПКМ — половина/один · Shift+ЛКМ — быстро переместить</div>
+        <div class="inventory-tip" data-i18n="inv.tip">ЛКМ — взять/положить · ПКМ — половина/один · Shift+ЛКМ — быстро переместить</div>
       </div>
       <div id="cursor-stack" class="cursor-stack hidden"></div>
       <div id="item-tooltip" class="item-tooltip hidden"></div>
@@ -341,24 +341,24 @@
             <h2 id="trade-title">Торговля</h2>
             <p id="trade-subtitle">Нажми на предложение, чтобы обменять предметы.</p>
           </div>
-          <button id="btn-trade-close" class="icon-button" title="Закрыть (E)">×</button>
+          <button id="btn-trade-close" class="icon-button" title="Закрыть (E)" data-i18n-title="trade.close">×</button>
         </div>
         <div id="trade-offers" class="trade-offers"></div>
-        <div class="trade-tip">Серые предложения — не хватает предметов. Закрытие: E или Esc.</div>
+        <div class="trade-tip" data-i18n="trade.tip">Серые предложения — не хватает предметов. Закрытие: E или Esc.</div>
       </div>
     </section>
 
     <!-- Pause -->
     <section id="pause-screen" class="screen modal-screen pause-screen hidden">
       <div class="modal-card pause-card">
-        <h2>Пауза</h2>
+        <h2 data-i18n="pause.title">Пауза</h2>
         <div class="pause-stats" id="pause-stats"></div>
         <div class="modal-actions vertical">
-          <button id="btn-resume" class="mc-button primary">Продолжить</button>
-          <button id="btn-save" class="mc-button">Сохранить мир</button>
-          <button id="btn-pause-settings" class="mc-button">Настройки</button>
-          <button id="btn-main-menu" class="mc-button">Выйти в главное меню</button>
-          <button id="btn-pause-quit" class="mc-button danger">Выйти из игры</button>
+          <button id="btn-resume" class="mc-button primary" data-i18n="pause.resume">Продолжить</button>
+          <button id="btn-save" class="mc-button" data-i18n="pause.save">Сохранить мир</button>
+          <button id="btn-pause-settings" class="mc-button" data-i18n="pause.settings">Настройки</button>
+          <button id="btn-main-menu" class="mc-button" data-i18n="pause.mainMenu">Выйти в главное меню</button>
+          <button id="btn-pause-quit" class="mc-button danger" data-i18n="pause.quit">Выйти из игры</button>
         </div>
       </div>
     </section>
@@ -366,33 +366,37 @@
     <!-- Settings -->
     <section id="settings-screen" class="screen modal-screen hidden">
       <div class="modal-card settings-card">
-        <h2>Настройки</h2>
+        <h2 data-i18n="settings.title">Настройки</h2>
         <label class="field">
-          <span>Дальность прорисовки</span>
+          <span data-i18n="settings.renderDistance">Дальность прорисовки</span>
           <input id="settings-render-distance" type="range" min="3" max="12" step="1" value="6">
           <output id="settings-render-distance-value">6 чанков</output>
         </label>
         <label class="field">
-          <span>Угол обзора (FOV)</span>
+          <span data-i18n="settings.fov">Угол обзора (FOV)</span>
           <input id="settings-fov" type="range" min="60" max="110" step="1" value="75">
           <output id="settings-fov-value">75°</output>
         </label>
         <label class="field">
-          <span>Чувствительность мыши</span>
+          <span data-i18n="settings.sensitivity">Чувствительность мыши</span>
           <input id="settings-sensitivity" type="range" min="0.3" max="2.5" step="0.1" value="1">
           <output id="settings-sensitivity-value">1.0×</output>
         </label>
         <label class="field">
-          <span>Громкость</span>
+          <span data-i18n="settings.volume">Громкость</span>
           <input id="settings-volume" type="range" min="0" max="1" step="0.05" value="0.65">
           <output id="settings-volume-value">65%</output>
         </label>
         <label class="field checkbox-field">
-          <span>Показывать FPS и отладку</span>
+          <span data-i18n="settings.debug">Показывать FPS и отладку</span>
           <input id="settings-debug" type="checkbox">
         </label>
+        <label class="field">
+          <span data-i18n="settings.language">Язык</span>
+          <select id="settings-language"></select>
+        </label>
         <div class="modal-actions">
-          <button id="btn-settings-close" class="mc-button primary">Готово</button>
+          <button id="btn-settings-close" class="mc-button primary" data-i18n="settings.done">Готово</button>
         </div>
       </div>
     </section>
@@ -400,14 +404,14 @@
     <!-- Death -->
     <section id="death-screen" class="screen death-screen hidden">
       <div class="death-content">
-        <h1>Вы погибли!</h1>
+        <h1 data-i18n="death.title">Вы погибли!</h1>
         <p id="death-cause">Мир оказался сильнее.</p>
-        <button id="btn-respawn" class="mc-button primary">Возродиться</button>
+        <button id="btn-respawn" class="mc-button primary" data-i18n="death.respawn">Возродиться</button>
       </div>
     </section>
 
     <div id="fatal-error" class="fatal-error hidden">
-      <h2>Не удалось запустить VoxelCraft</h2>
+      <h2 data-i18n="fatal.title">Не удалось запустить VoxelCraft</h2>
       <pre id="fatal-error-text"></pre>
     </div>
   </div>

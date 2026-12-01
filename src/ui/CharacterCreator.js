@@ -6,6 +6,7 @@ import {
   hexColor,
   normalizeAppearance,
 } from '../shared/appearance.js';
+import { appearanceName } from '../shared/i18n.js';
 import { CharacterPreview } from './CharacterPreview.js';
 
 const $ = (id) => document.getElementById(id);
@@ -19,6 +20,12 @@ export class CharacterCreator {
     this.values = {};
     this.preview = null;
     this.built = false;
+    this.options = {
+      outfit: OUTFITS,
+      skin: SKIN_TONES,
+      hairStyle: HAIR_STYLES,
+      hairColor: HAIR_COLORS,
+    };
   }
 
   build() {
@@ -57,14 +64,14 @@ export class CharacterCreator {
       button.type = 'button';
       button.className = 'appearance-swatch';
       button.dataset.value = option.id;
-      button.title = info.name;
-      button.setAttribute('aria-label', `${info.name}`);
+      button.title = appearanceName(option);
+      button.setAttribute('aria-label', appearanceName(option));
       const color = document.createElement('span');
       color.className = 'appearance-swatch-color';
       color.style.background = hexColor(info.color);
       const label = document.createElement('span');
       label.className = 'appearance-swatch-label';
-      label.textContent = info.name;
+      label.textContent = appearanceName(option);
       button.append(color, label);
       button.addEventListener('click', () => this.select(key, option.id));
       container.appendChild(button);
@@ -83,13 +90,30 @@ export class CharacterCreator {
       button.type = 'button';
       button.className = 'appearance-chip';
       button.dataset.value = option.id;
-      button.textContent = option.name;
+      button.textContent = appearanceName(option);
       button.addEventListener('click', () => this.select(key, option.id));
       container.appendChild(button);
       buttons.push(button);
       if (!this.values[key]) this.values[key] = option.id;
     }
     this.buttons.set(key, buttons);
+  }
+
+  /** Rewrites the swatches and chips in place after a language switch. */
+  refreshLanguage() {
+    for (const [key, buttons] of this.buttons) {
+      const options = this.options[key] ?? [];
+      for (const button of buttons) {
+        const option = options.find((entry) => entry.id === button.dataset.value);
+        if (!option) continue;
+        const name = appearanceName(option);
+        button.title = name;
+        button.setAttribute('aria-label', name);
+        const label = button.querySelector('.appearance-swatch-label');
+        if (label) label.textContent = name;
+        else button.textContent = name;
+      }
+    }
   }
 
   select(key, id) {

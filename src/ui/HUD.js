@@ -1,6 +1,12 @@
 import { getItem, getToolInfo } from '../shared/items.js';
 import { getPlantableCrop, isHoe } from '../shared/farming.js';
 import {
+  biomeName,
+  cropName,
+  entityName,
+  t,
+} from '../shared/i18n.js';
+import {
   MAP_RADIUS,
   MAP_SIZE,
   TERRAIN_SAMPLE_SIZE,
@@ -71,6 +77,12 @@ export class HUD {
     this.lastBreak = -1;
     this.lastPlayerList = '';
     this.lastBoss = '';
+    this.lastBossEntity = null;
+    this.lastBiomeInfo = null;
+    this.lastPosition = null;
+    this.lastMapState = null;
+    this.lastHeldId = null;
+    this.lastHeldCreative = false;
 
     this.buildStats();
     this.buildHotbar();
@@ -165,7 +177,7 @@ export class HUD {
   }
 
   /** Shows everybody currently in the world, including the local player. */
-  setPlayerList(entries, header = 'Онлайн') {
+  setPlayerList(entries, header = t('hud.online')) {
     if (!this.playerListEl) return;
     const list = Array.isArray(entries) ? entries : [];
     this.playerListEl.classList.toggle('hidden', list.length === 0);
@@ -179,7 +191,7 @@ export class HUD {
       const row = document.createElement('div');
       row.className = `player-list-row${player.self ? ' self' : ''}${player.health <= 0 ? ' dead' : ''}`;
       const name = document.createElement('span');
-      name.textContent = player.self ? `${player.name} (вы)` : player.name;
+      name.textContent = player.self ? `${player.name} ${t('hud.you')}` : player.name;
       const health = document.createElement('span');
       health.className = 'player-health';
       health.textContent = `♥ ${Math.max(0, Math.round(player.health ?? 0))}`;
@@ -218,9 +230,12 @@ export class HUD {
   }
 
   updateLocation(biome, position) {
-    if (biome && biome !== this.lastBiome) {
-      this.lastBiome = biome;
-      this.biomeEl.textContent = biome;
+    this.lastBiomeInfo = biome;
+    this.lastPosition = position;
+    const label = biome ? biomeName(biome) : '';
+    if (label && label !== this.lastBiome) {
+      this.lastBiome = label;
+      this.biomeEl.textContent = label;
     }
     const coords = `X ${Math.floor(position.x)}  Y ${Math.floor(position.y)}  Z ${Math.floor(position.z)}`;
     if (coords !== this.lastCoords) {
@@ -233,6 +248,7 @@ export class HUD {
   updateMap(state) {
     const ctx = this.mapCtx;
     if (!ctx || !state?.position) return;
+    this.lastMapState = state;
     const size = MAP_SIZE;
     const half = size / 2;
     const scale = half / MAP_RADIUS;
@@ -272,7 +288,7 @@ export class HUD {
 
     ctx.fillStyle = 'rgba(230, 240, 235, 0.65)';
     ctx.font = '10px monospace';
-    ctx.fillText('С', half - 3, 12);
+    ctx.fillText(t('hud.north'), half - 3, 12);
 
     for (const marker of mapMarkers(state)) {
       const point = projectPoint(marker, center, size);
@@ -345,6 +361,7 @@ export class HUD {
   /** Full-width health bar for the Nether boss; hidden whenever no boss is near. */
   setBoss(boss) {
     if (!this.bossBar) return;
+    this.lastBossEntity = boss ?? null;
     if (!boss) {
       if (this.lastBoss !== '') {
         this.bossBar.classList.add('hidden');
@@ -352,7 +369,7 @@ export class HUD {
       }
       return;
     }
-    const name = boss.name ?? 'Босс';
+    const name = entityName(boss) || t('hud.bossFallback');
     const maxHealth = Math.max(1, boss.maxHealth ?? 1);
     const ratio = Math.max(0, Math.min(1, (boss.health ?? 0) / maxHealth));
     const signature = `${name}|${ratio.toFixed(3)}`;
@@ -431,30 +448,46 @@ export class HUD {
   }
 
   setHeldTool(heldId, creative = false) {
+    this.lastHeldId = heldId ?? null;
+    this.lastHeldCreative = Boolean(creative);
     if (creative) {
-      this.setHint('Креатив · ЛКМ — мгновенно ломать · ПКМ — ставить · двойной Space — полёт · E — каталог');
+      this.setHint(t('hud.creativeHint'));
       return;
     }
     const held = getItem(heldId);
     if (held?.use === 'cook') {
-      this.setHint('ПКМ — открыть сковороду и готовить · E — инвентарь');
+      this.setHint(t('hud.cookHint'));
       return;
     }
     if (isHoe(heldId)) {
-      this.setHint('ПКМ — вспахать землю · семена сажаются на пашню · E — инвентарь');
+      this.setHint(t('hud.hoeHint'));
       return;
     }
     const crop = getPlantableCrop(heldId);
     if (crop) {
-      this.setHint(`ПКМ — посадить ${crop.name.toLowerCase()} на пашню · E — инвентарь`);
+      this.setHint(t('hud.plantHint', { crop: cropName(crop) }));
       return;
     }
     const tool = getToolInfo(heldId);
     if (tool) {
-      this.setHint(`ЛКМ — ломать (${tool.type}) · ПКМ — ставить · E — инвентарь`);
+      this.setHint(t('hud.toolHint', { tool: t(`tool.${tool.type}`) }));
     } else {
-      this.setHint('ЛКМ — ломать · ПКМ — ставить · E — инвентарь');
+      this.setHint(t('hud.breakHint'));
     }
+  }
+
+  /** Re-renders every label the language switch can affect. */
+  refreshLanguage() {
+    if (this.lastBiomeInfo && this.lastPosition) {
+      this.lastBiome = '';
+      this.updateLocation(this.lastBiomeInfo, this.lastPosition);
+    }
+    if (this.lastMapState) this.updateMap(this.lastMapState);
+    if (this.lastBossEntity) {
+      this.lastBoss = '';
+      this.setBoss(this.lastBossEntity);
+    }
+    this.setHeldTool(this.lastHeldId, this.lastHeldCreative);
   }
 
   dispose() {

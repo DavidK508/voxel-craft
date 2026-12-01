@@ -1,4 +1,5 @@
 import { getItem } from './items.js';
+import { itemName, t } from './i18n.js';
 
 /**
  * Vanilla-style villager careers. Each profession owns its own trade pool, so
@@ -109,7 +110,12 @@ export function performTrade(inventory, offer) {
 
 export function describeOffer(offer) {
   if (!offer) return '';
-  const give = getItem(offer.give.id)?.name ?? '?';
-  const get = getItem(offer.get.id)?.name ?? '?';
-  return `${offer.give.count} × ${give} → ${offer.get.count} × ${get}`;
+  const give = itemName(getItem(offer.give.id)) || '?';
+  const get = itemName(getItem(offer.get.id)) || '?';
+  return t('trade.offer', {
+    giveCount: offer.give.count,
+    give,
+    getCount: offer.get.count,
+    get,
+  });
 }

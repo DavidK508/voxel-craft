@@ -83,6 +83,22 @@ import {
 } from '../world/generator.js';
 import { AudioManager } from '../audio/AudioManager.js';
 import { QUALITY } from '../shared/quality.js';
+import {
+  biomeName,
+  causeName,
+  cropName,
+  directionName,
+  entityName,
+  gameModeName,
+  getLanguage,
+  getSupportedLanguages,
+  itemName,
+  onLanguageChange,
+  professionName,
+  setLanguage,
+  t,
+  worldCount,
+} from '../shared/i18n.js';
 
 const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'voxelcraft.settings.v2';
@@ -94,18 +110,12 @@ const BIOME_FOG = new THREE.Color();
 const BIOME_SKY_TOP = new THREE.Color();
 const BIOME_SKY_HORIZON = new THREE.Color();
 const FEED_TOASTS = Object.freeze({
-  grown: 'Малыш подрос',
-  tamed: 'Животное приручено',
-  'tame-failed': 'Животное пока не доверяет',
-  fed: 'Животное накормлено',
-  loved: 'Животное готово к размножению',
-  bred: 'Родился детёныш',
-});
-
-const DIMENSION_LABELS = Object.freeze({
-  overworld: 'Верхний мир',
-  nether: 'Ад',
-  end: 'Край',
+  grown: 'feed.grown',
+  tamed: 'feed.tamed',
+  'tame-failed': 'feed.tame-failed',
+  fed: 'feed.fed',
+  loved: 'feed.loved',
+  bred: 'feed.bred',
 });
 
 const DEFAULT_SETTINGS = Object.freeze({
@@ -150,7 +160,7 @@ function formatClock(timeOfDay) {
 function formatDate(timestamp) {
   const value = Number(timestamp);
   if (!Number.isFinite(value) || value <= 0) return '—';
-  return new Date(value).toLocaleString('ru-RU', {
+  return new Date(value).toLocaleString(getLanguage() === 'en' ? 'en-US' : 'ru-RU', {
     day: '2-digit',
     month: '2-digit',
     year: '2-digit',
@@ -160,11 +170,13 @@ function formatDate(timestamp) {
 }
 
 function pluralWorlds(count) {
-  const mod10 = count % 10;
-  const mod100 = count % 100;
-  if (mod10 === 1 && mod100 !== 11) return `${count} мир`;
-  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return `${count} мира`;
-  return `${count} миров`;
+  return worldCount(count);
+}
+
+function dimensionLabel(dimension) {
+  const key = `dimension.${dimension}`;
+  const value = t(key);
+  return value === key ? t('dimension.new') : value;
 }
 
 function makeWorldId() {
@@ -191,7 +203,7 @@ function writeLocalWorlds(list) {
 }
 
 function formatNumber(value) {
-  return Math.round(value).toLocaleString('ru-RU');
+  return Math.round(value).toLocaleString(getLanguage() === 'en' ? 'en-US' : 'ru-RU');
 }
 
 export class Game {
@@ -299,6 +311,8 @@ export class Game {
     this.currentWorldName = '';
     this.loadingInfo = null;
     this.settingsReturn = 'menu';
+    this.deathMessage = '';
+    this.lanStatusKey = null;
 
     this.mining = null;
     this.useTimer = 0;
@@ -371,6 +385,7 @@ export class Game {
     this.menuPanorama = new MenuPanorama($('menu-panorama'));
 
     this.bindEvents();
+    this.setupLanguage();
     this.syncSettingsInputs();
     this.applySettings(false);
     this.setState('menu');
@@ -435,7 +450,9 @@ export class Game {
     $('btn-respawn').addEventListener('click', () => this.startRespawn());
 
     $('render-distance').addEventListener('input', () => {
-      $('render-distance-value').textContent = `${$('render-distance').value} чанков`;
+      $('render-distance-value').textContent = t('pause.distanceValue', {
+        count: $('render-distance').value,
+      });
     });
     $('sensitivity').addEventListener('input', () => {
       $('sensitivity-value').textContent = `${Number($('sensitivity').value).toFixed(1)}×`;
@@ -444,7 +461,7 @@ export class Game {
     this.bindSettingRange('settings-render-distance', 'settings-render-distance-value', (value) => {
       this.settings.renderDistance = value;
       this.applySettings(true);
-    }, (value) => `${value} чанков`);
+    }, (value) => t('pause.distanceValue', { count: value }));
     this.bindSettingRange('settings-fov', 'settings-fov-value', (value) => {
       this.settings.fov = value;
       this.applySettings(true);
@@ -513,11 +530,67 @@ export class Game {
     });
   }
 
+  /** Fills the language picker and re-renders every dynamic label on change. */
+  setupLanguage() {
+    const select = $('settings-language');
+    if (select) {
+      select.replaceChildren();
+      for (const language of getSupportedLanguages()) {
+        const option = document.createElement('option');
+        option.value = language.id;
+        option.textContent = language.label;
+        select.appendChild(option);
+      }
+      select.value = getLanguage();
+      select.addEventListener('change', () => setLanguage(select.value));
+    }
+    onLanguageChange(() => {
+      const picker = $('settings-language');
+      if (picker) picker.value = getLanguage();
+      this.refreshLanguage();
+    });
+  }
+
+  /** Dynamic text that lives outside the static `data-i18n` attributes. */
+  refreshLanguage() {
+    this.refreshWorldList();
+    this.syncSettingsInputs();
+    if (this.loadingInfo) this.updateLoading(performance.now());
+    if (this.state === 'paused') this.updatePauseStats();
+    this.updatePlayerList();
+    this.updateDebug(true);
+    if (this.world && this.player) this.updateHud(0, true);
+    if (this.inventory) {
+      this.refreshHeld(true);
+      this.inventoryUI?.render();
+    }
+    this.inventoryUI?.refreshLanguage();
+    this.tradeUI?.refreshLanguage();
+    this.characterCreator?.refreshLanguage();
+    this.hud?.refreshLanguage?.();
+    if (this.state === 'dead' && this.deathMessage) {
+      $('death-cause').textContent = this.deathMessage;
+    }
+    if (this.state === 'character' && $('btn-character-continue')) {
+      $('btn-character-continue').textContent = this.pendingWorldStart
+        ? t('character.continue')
+        : t('character.save');
+    }
+    if (this.lanStatusKey) {
+      const { key, params, error } = this.lanStatusKey;
+      const element = $('lan-status');
+      if (element) {
+        element.textContent = t(key, params);
+        element.classList.toggle('error', Boolean(error));
+      }
+    }
+  }
+
   /** Keeps async UI handlers from turning into unhandled rejections. */
   runSafely(promise) {
     Promise.resolve(promise).catch((error) => {
       console.error('UI action failed', error);
-      const message = `Ошибка: ${error?.message ?? error}`;
+      const message = t('common.error', { error: error?.message ?? error });
       // The HUD is hidden behind the menu, so surface menu errors as a dialog.
       if (this.state === 'menu' || this.state === 'new-world' || this.state === 'network') window.alert(message);
       else this.hud?.toast?.(message, 3200);
@@ -597,7 +670,7 @@ export class Game {
         this.settings.renderDistance = next;
         this.world.setRenderDistance(next);
         this.syncSettingsInputs();
-        this.hud?.toast?.('Дальность снижена для плавности');
+        this.hud?.toast?.(t('toast.rangeReduced'));
       }
     } else {
       this.autoDistanceTimer = 0;
@@ -691,7 +764,7 @@ export class Game {
 
   syncSettingsInputs() {
     const values = [
-      ['settings-render-distance', 'settings-render-distance-value', this.settings.renderDistance, `${this.settings.renderDistance} чанков`],
+      ['settings-render-distance', 'settings-render-distance-value', this.settings.renderDistance, t('pause.distanceValue', { count: this.settings.renderDistance })],
       ['settings-fov', 'settings-fov-value', this.settings.fov, `${this.settings.fov}°`],
       ['settings-sensitivity', 'settings-sensitivity-value', this.settings.sensitivity, `${this.settings.sensitivity.toFixed(1)}×`],
       ['settings-volume', 'settings-volume-value', this.settings.volume, `${Math.round(this.settings.volume * 100)}%`],
@@ -765,7 +838,9 @@ export class Game {
     localStorage.removeItem(LEGACY_SAVE_KEY);
     list.push({
       id,
-      name: save?.name || (save?.seedLabel ? `Мир ${save.seedLabel}` : 'Мир 1'),
+      name: save?.name || (save?.seedLabel
+        ? t('world.defaultName', { number: save.seedLabel })
+        : t('world.defaultOne')),
       seed: Number.isFinite(Number(save?.seed)) ? Number(save.seed) >>> 0 : 0,
       seedLabel: String(save?.seedLabel ?? save?.seed ?? ''),
       gameMode: normalizeGameMode(save?.gameMode),
@@ -804,9 +879,9 @@ export class Game {
     if (this.worldList.length === 0) {
       const empty = document.createElement('div');
       empty.className = 'world-empty';
-      empty.textContent = 'Пока нет миров. Нажми «Создать новый мир».';
+      empty.textContent = t('world.missing');
       container.appendChild(empty);
-      if (hint) hint.textContent = 'Создай первый мир';
+      if (hint) hint.textContent = t('world.first');
       this.updateWorldActions();
       return;
     }
@@ -829,15 +904,20 @@ export class Game {
       const meta = document.createElement('span');
       meta.className = 'world-row-meta';
       const seed = entry.seedLabel || (entry.seed != null ? String(entry.seed) : '—');
-      const mode = GAME_MODE_LABELS[normalizeGameMode(entry.gameMode)];
-      meta.textContent = `${mode} · Сид ${seed} · создан ${formatDate(entry.created)}`;
+      const modeId = normalizeGameMode(entry.gameMode);
+      const mode = gameModeName(modeId, GAME_MODE_LABELS[modeId]);
+      meta.textContent = t('world.meta', {
+        mode,
+        seed,
+        date: formatDate(entry.created),
+      });
 
       row.append(name, date, meta);
       row.title = `${name.textContent}\n${meta.textContent}`;
       container.appendChild(row);
     }
 
-    if (hint) hint.textContent = `${pluralWorlds(this.worldList.length)} · выбери и нажми «Играть»`;
+    if (hint) hint.textContent = t('world.hintCount', { count: pluralWorlds(this.worldList.length) });
     this.updateWorldActions();
   }
 
@@ -888,7 +968,7 @@ export class Game {
     const entry = this.getSelectedWorld();
     if (!entry) return;
     const name = entry.name || entry.id;
-    const confirmed = window.confirm(`Удалить мир «${name}»? Это действие нельзя отменить.`);
+    const confirmed = window.confirm(t('world.deleteConfirm', { name }));
     if (!confirmed) return;
     try {
       if (this.gameAPI?.deleteWorld) await this.gameAPI.deleteWorld(entry.id);
@@ -976,11 +1056,11 @@ export class Game {
         entry.updated = Date.now();
         writeLocalWorlds(list);
       }
-      if (showToast) this.hud.toast('Мир сохранён');
+      if (showToast) this.hud.toast(t('toast.worldSaved'));
       return true;
     } catch (error) {
       console.error('Failed to save world', error);
-      if (showToast) this.hud.toast('Не удалось сохранить мир');
+      if (showToast) this.hud.toast(t('toast.saveFailed'));
       return false;
     } finally {
       this.saving = false;
@@ -989,14 +1069,13 @@ export class Game {
 
   async saveFromPause() {
     const button = $('btn-save');
-    const original = button.textContent;
     button.disabled = true;
-    button.textContent = 'Сохранение…';
+    button.textContent = t('save.saving');
     const ok = await this.saveWorld(false, true);
     button.disabled = false;
-    button.textContent = ok ? 'Сохранено!' : 'Ошибка сохранения';
+    button.textContent = ok ? t('save.saved') : t('save.error');
     setTimeout(() => {
-      button.textContent = original;
+      button.textContent = t('pause.save');
     }, 1200);
   }
 
@@ -1040,12 +1119,13 @@ export class Game {
     if (portInput) portInput.value = String(localStorage.getItem('voxelcraft:lanPort') || 25565);
     const addressInput = $('lan-address');
     if (addressInput) addressInput.value = localStorage.getItem('voxelcraft:lanAddress') || '';
-    this.setLanStatus('Сервер ещё не запущен.');
+    this.setLanStatusKey('lan.notStarted');
     this.setState('network');
   }
 
   readNetName() {
-    const name = ($('lan-name')?.value ?? '').replace(/\s+/g, ' ').trim().slice(0, 32) || 'Игрок';
+    const name = ($('lan-name')?.value ?? '').replace(/\s+/g, ' ').trim().slice(0, 32)
+      || t('common.player');
     this.netName = name;
     this.appearance = { ...this.appearance, name };
     localStorage.setItem('voxelcraft:netName', name);
@@ -1053,16 +1133,22 @@ export class Game {
   }
 
   setLanStatus(text, error = false) {
+    this.lanStatusKey = null;
     const element = $('lan-status');
     if (!element) return;
     element.textContent = text;
     element.classList.toggle('error', Boolean(error));
   }
 
+  setLanStatusKey(key, params = {}, error = false) {
+    this.setLanStatus(t(key, params), error);
+    this.lanStatusKey = { key, params, error };
+  }
+
   async hostLanWorld() {
     if (this.world || this.state === 'loading') return;
     if (!this.gameAPI?.lanHost) {
-      this.setLanStatus('Сетевой режим доступен только в Electron-приложении.', true);
+      this.setLanStatusKey('lan.electronOnly', {}, true);
       return;
     }
     const name = this.readNetName();
@@ -1072,7 +1158,7 @@ export class Game {
     this.net = { role: 'host', id: 'host', name, port };
     this.remotePlayers.clear();
     this.clearRemotePlayers();
-    this.setLanStatus('Запуск сервера…');
+    this.setLanStatusKey('lan.starting');
 
     try {
       const info = await this.gameAPI.lanHost(port);
@@ -1080,7 +1166,7 @@ export class Game {
       const addresses = (info.addresses?.length ? info.addresses : ['127.0.0.1'])
         .map((address) => `${address}:${info.port}`)
         .join(', ');
-      this.setLanStatus(`Сервер запущен. Адрес для друзей: ${addresses}`);
+      this.setLanStatusKey('lan.hosted', { addresses });
       const seed = (Math.random() * 0xffffffff) >>> 0;
       await this.beginWorld({
         worldName: `${name} · LAN`,
@@ -1090,21 +1176,21 @@ export class Game {
       });
     } catch (error) {
       this.net = null;
-      this.setLanStatus(`Не удалось запустить сервер: ${error.message}`, true);
+      this.setLanStatusKey('lan.hostFailed', { error: error.message }, true);
     }
   }
 
   async joinLanWorld() {
     if (this.world || this.state === 'loading') return;
     if (!this.gameAPI?.lanJoin) {
-      this.setLanStatus('Сетевой режим доступен только в Electron-приложении.', true);
+      this.setLanStatusKey('lan.electronOnly', {}, true);
       return;
     }
     const name = this.readNetName();
     const address = ($('lan-address')?.value ?? '').trim();
     const port = clamp(Number($('lan-port')?.value) || 25565, 1024, 65535);
     if (!address) {
-      this.setLanStatus('Введите адрес сервера, например 192.168.1.10.', true);
+      this.setLanStatusKey('lan.needAddress', {}, true);
       return;
     }
     localStorage.setItem('voxelcraft:lanAddress', address);
@@ -1113,15 +1199,15 @@ export class Game {
     this.net = { role: 'client', id: null, name };
     this.remotePlayers.clear();
     this.clearRemotePlayers();
-    this.setLanStatus(`Подключение к ${address}:${port}…`);
+    this.setLanStatusKey('lan.connecting', { address, port });
 
     try {
       await this.gameAPI.lanJoin(address, port);
       // The server answers with `welcome`; the handler replies with `hello`.
-      this.setLanStatus('Подключено. Ожидание мира от хоста…');
+      this.setLanStatusKey('lan.connectedWaiting');
     } catch (error) {
       this.net = null;
-      this.setLanStatus(`Не удалось подключиться: ${error.message}`, true);
+      this.setLanStatusKey('lan.joinFailed', { error: error.message }, true);
     }
   }
 
@@ -1131,7 +1217,8 @@ export class Game {
     this.pendingNetworkState = null;
     this.remotePlayers.clear();
     this.clearRemotePlayers();
-    this.hud?.setPlayerList?.([], 'Онлайн');
+    this.lanStatusKey = null;
+    this.hud?.setPlayerList?.([], t('hud.online'));
   }
 
   handleLanEvent(message) {
@@ -1145,7 +1232,7 @@ export class Game {
         break;
       case 'client-joined':
         if (this.net?.role === 'host') {
-          this.setLanStatus(`${message.name || 'Игрок'} подключился`);
+          this.setLanStatusKey('lan.clientJoined', { name: message.name || t('common.player') });
           this.ensureRemotePlayer(message.id, message.name);
           this.rememberRemotePlayer(message.id, message.name);
           if (this.world) this.broadcastNetworkState();
@@ -1160,7 +1247,7 @@ export class Game {
       case 'peer-left':
         this.removeRemotePlayer(message.id);
         if (this.net?.role === 'host' && message.name) {
-          this.hud?.toast?.(`${message.name} вышел из игры`, 2600);
+          this.hud?.toast?.(t('lan.peerLeft', { name: message.name }), 2600);
         }
         break;
       case 'state':
@@ -1233,7 +1320,7 @@ export class Game {
           message.target,
           message.damage,
           message.id,
-          this.remotePlayers.get(message.id)?.name || 'Игрок',
+          this.remotePlayers.get(message.id)?.name || t('common.player'),
         );
         break;
       case 'player-hit':
@@ -1244,7 +1331,7 @@ export class Game {
       case 'player-death': {
         const victim = this.remotePlayers.get(message.target);
         if (message.target === this.net?.id) {
-          this.hud?.toast(`${message.killer || 'Игрок'} убил вас`, 3600);
+          this.hud?.toast(t('lan.killedYou', { killer: message.killer || t('common.player') }), 3600);
         } else {
           if (victim) {
             victim.health = 0;
@@ -1252,25 +1339,28 @@ export class Game {
               x: victim.x, y: victim.y, z: victim.z,
             };
           }
-          this.hud?.toast(`${message.killer || 'Игрок'} убил ${victim?.name || 'игрока'}`, 3200);
+          this.hud?.toast(t('lan.killedPlayer', {
+            killer: message.killer || t('common.player'),
+            victim: victim?.name || t('common.player'),
+          }), 3200);
         }
         this.updatePlayerList();
         break;
       }
       case 'error':
-        this.setLanStatus(`Ошибка сети: ${message.message}`, true);
+        this.setLanStatusKey('lan.networkError', { message: message.message }, true);
         break;
       case 'disconnected':
         if (this.net?.role === 'client') {
           this.net = null;
           this.remotePlayers.clear();
           this.clearRemotePlayers();
-          this.hud?.setPlayerList?.([], 'Онлайн');
+          this.hud?.setPlayerList?.([], t('hud.online'));
           if (this.world) {
-            this.hud?.toast?.('Соединение с сервером потеряно', 3200);
+            this.hud?.toast?.(t('lan.connectionLost'), 3200);
             this.exitToMainMenu();
           } else {
-            this.setLanStatus('Соединение потеряно.', true);
+            this.setLanStatusKey('lan.disconnected', {}, true);
           }
         }
         break;
@@ -1286,7 +1376,7 @@ export class Game {
     const distance = 1 + Math.random() * 2.5;
     const save = {
       version: SAVE_VERSION,
-      name: state.name || 'LAN-мир',
+      name: state.name || t('lan.worldName'),
       seed: Number(state.seed) >>> 0,
       seedLabel: state.seedLabel ?? '',
       spawn,
@@ -1318,7 +1408,7 @@ export class Game {
     if (this.net.role === 'host') {
       this.broadcastNetworkState();
       const port = localStorage.getItem('voxelcraft:lanPort') || '25565';
-      this.hud?.toast?.(`LAN-сервер запущен · порт ${port}`, 3600);
+      this.hud?.toast?.(t('lan.hostStarted', { port }), 3600);
       return;
     }
 
@@ -1334,7 +1424,7 @@ export class Game {
     }
     if (Array.isArray(state?.drops)) this.drops?.applyState(state.drops);
     this.pendingNetworkState = null;
-    this.hud?.toast?.('Подключено к LAN-миру', 3000);
+    this.hud?.toast?.(t('lan.joined'), 3000);
     this.sendNetworkPlayer();
     this.updatePlayerList();
   }
@@ -1343,7 +1433,7 @@ export class Game {
     if (!this.player) return null;
     return {
       id: this.net?.id ?? 'pending',
-      name: this.net?.name ?? 'Игрок',
+      name: this.net?.name ?? t('common.player'),
       x: this.player.position.x,
       y: this.player.position.y,
       z: this.player.position.z,
@@ -1369,7 +1459,7 @@ export class Game {
     if (this.net?.role !== 'host' || !this.world || !this.player) return;
     this.gameAPI?.lanSend?.({
       type: 'state',
-      name: this.currentWorldName || 'LAN-мир',
+      name: this.currentWorldName || t('lan.worldName'),
       seed: this.world.seed >>> 0,
       seedLabel: this.seedLabel,
       spawn: { x: this.spawn.x, y: this.spawn.y, z: this.spawn.z },
@@ -1615,7 +1705,7 @@ export class Game {
     }
   }
 
-  ensureRemotePlayer(id, name = 'Игрок') {
+  ensureRemotePlayer(id, name = t('common.player')) {
     if (!id || id === this.net?.id) return null;
     let model = this.remoteModels.get(id);
     if (!model) {
@@ -1631,11 +1721,11 @@ export class Game {
   }
 
   /** Adds a placeholder so the online list shows a player before their first move. */
-  rememberRemotePlayer(id, name = 'Игрок') {
+  rememberRemotePlayer(id, name = t('common.player')) {
     if (!id || id === this.net?.id || this.remotePlayers.has(id)) return;
     const at = this.player?.position ?? this.spawn ?? { x: 0, y: 0, z: 0 };
     this.remotePlayers.set(id, {
-      name: name || 'Игрок',
+      name: name || t('common.player'),
       x: at.x, y: at.y, z: at.z,
       yaw: 0, pitch: 0, speed: 0, health: 20,
       spawn: null, lastDeath: null,
@@ -1650,7 +1740,7 @@ export class Game {
       ? Math.hypot((Number(message.x) || 0) - previous.x, (Number(message.z) || 0) - previous.z) / 0.15
       : 0;
     const player = {
-      name: message.name || previous?.name || 'Игрок',
+      name: message.name || previous?.name || t('common.player'),
       appearance: message.appearance ?? previous?.appearance ?? null,
       x: Number(message.x) || 0,
       y: Number(message.y) || 0,
@@ -1812,11 +1902,11 @@ export class Game {
       const info = await this.gameAPI.lanHost(port);
       this.net.port = info?.port ?? port;
       this.broadcastNetworkState();
-      this.hud.toast(`Онлайн · подключайтесь на порт ${this.net.port}`, 4200);
+      this.hud.toast(t('lan.portHint', { port: this.net.port }), 4200);
     } catch (error) {
       this.net = null;
       this.configureDropsNetwork();
-      this.hud.toast(`Не удалось включить сеть: ${error.message}`, 4200);
+      this.hud.toast(t('lan.enableFailed', { error: error.message }), 4200);
     }
     this.updatePlayerList();
   }
@@ -1830,14 +1920,14 @@ export class Game {
     }];
     for (const player of this.remotePlayers.values()) {
       entries.push({
-        name: player.name || 'Игрок',
+        name: player.name || t('common.player'),
         health: Math.max(0, Math.round(player.health ?? 20)),
         self: false,
       });
     }
     const header = this.net?.role === 'host'
-      ? `Онлайн · порт ${this.net.port ?? '—'}`
-      : this.net?.role === 'client' ? 'Онлайн · LAN' : 'Онлайн';
+      ? t('lan.onlinePort', { port: this.net.port ?? '—' })
+      : this.net?.role === 'client' ? t('lan.onlineLan') : t('lan.online');
     this.hud.setPlayerList(entries, header);
   }
 
@@ -1911,7 +2001,7 @@ export class Game {
       target: targetId,
       damage: amount,
       attacker: attackerId,
-      attackerName: attackerName || 'Игрок',
+      attackerName: attackerName || t('common.player'),
     };
     if (targetId === this.net.id) {
       if (attackerId !== this.net.id && this.player && !this.player.dead) {
@@ -1943,7 +2033,7 @@ export class Game {
     if (this.world) return;
     this.pendingWorldStart = null;
     this.characterReturnState = 'menu';
-    if ($('btn-character-continue')) $('btn-character-continue').textContent = 'Сохранить';
+    if ($('btn-character-continue')) $('btn-character-continue').textContent = t('character.save');
     this.characterCreator.open(this.appearance);
     this.setState('character');
   }
@@ -1953,7 +2043,7 @@ export class Game {
     if (this.state === 'loading') return;
     this.pendingWorldStart = start;
     this.characterReturnState = ['new-world', 'network'].includes(this.state) ? this.state : 'menu';
-    if ($('btn-character-continue')) $('btn-character-continue').textContent = 'В мир';
+    if ($('btn-character-continue')) $('btn-character-continue').textContent = t('character.continue');
     this.characterCreator.open(this.appearance);
     this.setState('character');
   }
@@ -1983,8 +2073,10 @@ export class Game {
   openNewWorld() {
     $('seed-input').value = '';
     $('world-name-input').value = '';
-    $('world-name-input').placeholder = `Мир ${this.worldList.length + 1}`;
-    this.setRangeValue('render-distance', 'render-distance-value', this.settings.renderDistance, `${this.settings.renderDistance} чанков`);
+    $('world-name-input').placeholder = t('world.defaultName', {
+      number: this.worldList.length + 1,
+    });
+    this.setRangeValue('render-distance', 'render-distance-value', this.settings.renderDistance, t('pause.distanceValue', { count: this.settings.renderDistance }));
     this.setRangeValue('sensitivity', 'sensitivity-value', this.settings.sensitivity, `${this.settings.sensitivity.toFixed(1)}×`);
     this.setGameModeInput(this.gameMode);
     this.setState('new-world');
@@ -2017,7 +2109,8 @@ export class Game {
     const sensitivity = clamp(Number($('sensitivity').value) || 1, 0.3, 2.5);
     const gameMode = this.getGameModeInput();
     const seedLabel = parsed.label || String(parsed.seed);
-    const name = $('world-name-input').value.trim() || `Мир ${this.worldList.length + 1}`;
+    const name = $('world-name-input').value.trim()
+      || t('world.defaultName', { number: this.worldList.length + 1 });
 
     this.settings.renderDistance = renderDistance;
     this.settings.sensitivity = sensitivity;
@@ -2127,10 +2220,10 @@ export class Game {
     this.setState('loading');
     if (this.loadingTitle) {
       this.loadingTitle.textContent = this.currentWorldName
-        ? `${this.currentWorldName} · ${loadedSave ? 'загрузка' : 'генерация'}`
-        : (loadedSave ? 'Загрузка мира' : 'Генерация мира');
+        ? `${this.currentWorldName} · ${t(loadedSave ? 'loading.loading' : 'loading.generating')}`
+        : t(loadedSave ? 'loading.loadWorld' : 'loading.generateWorld');
     }
-    this.setLoadingStatus('Подготовка чанков…', true);
+    this.setLoadingStatus(t('loading.prepareChunks'), true);
     if (this.loadingProgress) this.loadingProgress.style.width = '0%';
 
     // Let the loading screen paint before the synchronous texture/material work.
@@ -2173,8 +2266,12 @@ export class Game {
         audio: this.audio,
       });
       this.entities.onDoorRequest = (x, y, z, open) => this.setDoorForEntity(x, y, z, open);
-      this.entities.onBossSpawn = (boss) => this.hud.toast(`${boss.name} пробудился в Крае!`, 3200);
-      this.entities.onBossDefeat = (boss) => this.hud.toast(`${boss.name} побеждён!`, 3400);
+      this.entities.onBossSpawn = (boss) => this.hud.toast(t('boss.awakened', {
+        name: entityName(boss),
+      }), 3200);
+      this.entities.onBossDefeat = (boss) => this.hud.toast(t('boss.defeated', {
+        name: entityName(boss),
+      }), 3400);
       // Hits on other creatures get their own impact sound; player damage
       // already triggers the hurt cue below.
       this.entities.onAttack = (attacker, target) => {
@@ -2241,7 +2338,7 @@ export class Game {
       };
       this.world.update(0, this.player.position);
       this.syncScreens();
-      this.setLoadingStatus('Генерация рельефа…', true);
+      this.setLoadingStatus(t('loading.generateTerrain'), true);
     } catch (error) {
       console.error('Failed to start world', error);
       this.showFatal(error);
@@ -2310,14 +2407,16 @@ export class Game {
     }
 
     if (info.mode === 'respawn') {
-      this.setLoadingStatus(`Поиск безопасного места · ${ready}/${total} чанков`);
+      this.setLoadingStatus(t('loading.safeSpot', { ready, total }));
     } else if (info.mode === 'travel') {
-      this.setLoadingStatus(`Переход между измерениями · ${ready}/${total} чанков`);
+      this.setLoadingStatus(t('loading.dimensionTravel', { ready, total }));
     } else {
-      this.setLoadingStatus(
-        `Чанки ${ready}/${total} · генерация ${stats.genQueue + stats.genInFlight}`
-        + ` · меши ${stats.meshQueue + stats.meshInFlight}`,
-      );
+      this.setLoadingStatus(t('loading.chunks', {
+        ready,
+        total,
+        gen: stats.genQueue + stats.genInFlight,
+        mesh: stats.meshQueue + stats.meshInFlight,
+      }));
     }
 
     const minimum = info.mode === 'respawn' ? 1 : 9;
@@ -2352,7 +2451,7 @@ export class Game {
       this.player.dead = false;
       this.player.damageCooldown = 0.5;
       this.lastHealth = this.player.health;
-      this.hud.toast('Возрождение');
+      this.hud.toast(t('toast.respawn'));
     } else if (info.isSave) {
       this.player.position.y = this.safeLoadedY(
         this.player.position.x,
@@ -2395,7 +2494,8 @@ export class Game {
       this.setState('dead');
       this.input.enabled = false;
       this.input.exitLock();
-      $('death-cause').textContent = 'Вы не пережили прошлую встречу с этим миром.';
+      this.deathMessage = t('death.lastWorld');
+      $('death-cause').textContent = this.deathMessage;
       this.hud.updateStats(this.player);
       this.hud.updateHotbar(this.inventory);
       return;
@@ -2419,13 +2519,19 @@ export class Game {
     if (info.mode === 'respawn') {
       this.hud.setBreakProgress(0);
     } else if (info.mode === 'travel') {
-      const names = { overworld: 'Верхний мир', nether: 'Ад', end: 'Край' };
-      this.hud.toast(names[this.dimension] ?? 'Новое измерение', 2400);
+      this.hud.toast(dimensionLabel(this.dimension), 2400);
     } else if (info.isSave) {
-      this.hud.toast(`${this.currentWorldName || 'Мир'} загружен · ${GAME_MODE_LABELS[this.gameMode]} · сид ${this.seedLabel}`, 2400);
+      this.hud.toast(t('toast.worldLoaded', {
+        name: this.currentWorldName || t('world.unnamed'),
+        mode: gameModeName(this.gameMode, GAME_MODE_LABELS[this.gameMode]),
+        seed: this.seedLabel,
+      }), 2400);
     } else {
-      const worldName = this.currentWorldName || 'Новый мир';
-      this.hud.toast(`${worldName} · ${GAME_MODE_LABELS[this.gameMode]} · сид ${this.seedLabel}`, 2400);
+      this.hud.toast(t('toast.worldCreated', {
+        name: this.currentWorldName || t('world.unnamed'),
+        mode: gameModeName(this.gameMode, GAME_MODE_LABELS[this.gameMode]),
+        seed: this.seedLabel,
+      }), 2400);
     }
   }
 
@@ -2440,7 +2546,7 @@ export class Game {
     clearTimeout(this.lockHintTimer);
     this.lockHintTimer = setTimeout(() => {
       if (this.state === 'playing' && !this.input.locked) {
-        this.hud.toast('Нажмите на мир, чтобы захватить мышь', 3200);
+        this.hud.toast(t('toast.clickToCapture'), 3200);
       }
     }, 900);
   }
@@ -2599,14 +2705,23 @@ export class Game {
     container.replaceChildren();
     const stats = this.world.getStats();
     const entries = [
-      ['Режим', GAME_MODE_LABELS[this.gameMode]],
-      ['Сид', this.seedLabel],
-      ['Сеть', this.net ? (this.net.role === 'host' ? 'LAN-сервер' : 'LAN-клиент') : 'Локальная игра'],
-      ['Позиция', `${Math.floor(this.player.position.x)} ${Math.floor(this.player.position.y)} ${Math.floor(this.player.position.z)}`],
-      ['Время', `${formatClock(this.timeOfDay)} · день ${this.settings.dayMinutes}м / ночь ${this.settings.nightMinutes}м`],
-      ['Чанки', `${stats.readyChunks} готово / ${stats.loadedChunks} загружено`],
-      ['Треугольники', formatNumber(stats.triangles)],
-      ['Дальность', `${this.world.renderDistance} чанков`],
+      [t('pause.mode'), gameModeName(this.gameMode, GAME_MODE_LABELS[this.gameMode])],
+      [t('pause.seed'), this.seedLabel],
+      [t('pause.network'), this.net
+        ? t(this.net.role === 'host' ? 'pause.server' : 'pause.client')
+        : t('pause.local')],
+      [t('pause.position'), `${Math.floor(this.player.position.x)} ${Math.floor(this.player.position.y)} ${Math.floor(this.player.position.z)}`],
+      [t('pause.time'), t('pause.timeValue', {
+        clock: formatClock(this.timeOfDay),
+        day: this.settings.dayMinutes,
+        night: this.settings.nightMinutes,
+      })],
+      [t('pause.chunks'), t('pause.chunksValue', {
+        ready: stats.readyChunks,
+        loaded: stats.loadedChunks,
+      })],
+      [t('pause.triangles'), formatNumber(stats.triangles)],
+      [t('pause.distance'), t('pause.distanceValue', { count: this.world.renderDistance })],
     ];
     for (const [label, value] of entries) {
       const labelEl = document.createElement('span');
@@ -2647,7 +2762,11 @@ export class Game {
     this.tradeOffers = offersForVillager(entity);
     this.setState('trade');
     const profession = professionForVillager(entity);
-    this.tradeUI.open(`${profession.name} · ${entity.name || 'Житель'}`, this.tradeOffers, this.inventory);
+    this.tradeUI.open(
+      `${professionName(profession)} · ${entityName(entity) || t('trade.villager')}`,
+      this.tradeOffers,
+      this.inventory,
+    );
     this.audio.playClick();
   }
 
@@ -2666,7 +2785,7 @@ export class Game {
     if (!this.inventory || !this.tradeEntity || this.state !== 'trade') return false;
     const result = performTrade(this.inventory, offer);
     if (result === false) {
-      this.hud.toast('Не хватает предметов для обмена');
+      this.hud.toast(t('trade.notEnough'));
       return false;
     }
     if (result) {
@@ -2674,7 +2793,7 @@ export class Game {
       this.drops?.spawnStack(result, p.x, p.y + 1, p.z, 0.6);
     }
     this.audio.playClick();
-    this.hud.toast('Обмен выполнен');
+    this.hud.toast(t('trade.done'));
     this.onInventoryChanged();
     this.tradeUI.render();
     return true;
@@ -2700,8 +2819,9 @@ export class Game {
       this.onInventoryChanged();
     }
 
-    const cause = this.player.lastDamageCause || 'неизвестная причина';
-    $('death-cause').textContent = `Причина: ${cause}. Инвентарь остался на месте гибели.`;
+    const cause = causeName(this.player.lastDamageCause || 'неизвестная причина');
+    this.deathMessage = t('death.causeLine', { cause });
+    $('death-cause').textContent = this.deathMessage;
     this.setState('dead');
   }
 
@@ -2716,8 +2836,8 @@ export class Game {
       startedAt: performance.now(),
       timeoutToast: false,
     };
-    if (this.loadingTitle) this.loadingTitle.textContent = 'Возрождение';
-    this.setLoadingStatus('Поиск безопасного места…', true);
+    if (this.loadingTitle) this.loadingTitle.textContent = t('toast.respawn');
+    this.setLoadingStatus(t('loading.safeSpotShort'), true);
     if (this.loadingProgress) this.loadingProgress.style.width = '0%';
     this.setState('loading');
     this.world.update(0, this.player.position);
@@ -2809,7 +2929,7 @@ export class Game {
         if (this.player) {
           this.player.flying = !this.player.flying;
           this.player.velocity.y = 0;
-          this.hud.toast(this.player.flying ? 'Полёт включён' : 'Полёт выключен');
+          this.hud.toast(t(this.player.flying ? 'toast.flightOn' : 'toast.flightOff'));
         }
         event.preventDefault();
         return;
@@ -2844,8 +2964,8 @@ export class Game {
   cycleCameraMode() {
     if (!this.player) return;
     this.cameraMode = (this.cameraMode + 1) % 3;
-    const labels = ['Вид от первого лица', 'Вид от третьего лица', 'Вид спереди'];
-    this.hud.toast(labels[this.cameraMode]);
+    const labels = ['camera.first', 'camera.third', 'camera.front'];
+    this.hud.toast(t(labels[this.cameraMode]));
   }
 
   /* ------------------------------------------------------------------ */
@@ -3105,7 +3225,7 @@ export class Game {
     if (!this.isCreative()) {
       this.drops.spawnBlockDrops(block, mining.x, mining.y, mining.z, this.player, heldId);
       if (this.inventory.damageSelected(1)) {
-        this.hud.toast('Инструмент сломан');
+        this.hud.toast(t('toast.toolBroken'));
       }
     }
     this.onInventoryChanged();
@@ -3190,7 +3310,7 @@ export class Game {
       if (picked?.isPet && picked.owner === this.player) {
         picked.sitting = !picked.sitting;
         this.audio?.playClick();
-        this.hud?.toast(picked.sitting ? 'Питомец сидит' : 'Питомец идёт за вами');
+        this.hud?.toast(t(picked.sitting ? 'toast.petSit' : 'toast.petFollow'));
         return;
       }
     }
@@ -3247,7 +3367,7 @@ export class Game {
     if (!result) return false;
     if (!this.isCreative()) this.inventory.consumeSelected(1);
     this.audio?.playClick();
-    this.hud?.toast(FEED_TOASTS[result] ?? 'Животное накормлено');
+    this.hud?.toast(t(FEED_TOASTS[result] ?? 'toast.animalFed'));
     this.onInventoryChanged?.();
     return true;
   }
@@ -3287,9 +3407,9 @@ export class Game {
       for (let i = 0; i < count; i++) {
         this.drops?.spawn(42, 1, picked.position.x, picked.position.y + 0.6, picked.position.z);
       }
-      if (!this.isCreative() && this.inventory.damageSelected(1)) this.hud.toast('Ножницы сломаны');
+      if (!this.isCreative() && this.inventory.damageSelected(1)) this.hud.toast(t('toast.shearsBroken'));
       this.audio.playClick();
-      this.hud.toast('Шерсть сострижена');
+      this.hud.toast(t('toast.sheared'));
       this.onInventoryChanged();
       return true;
     }
@@ -3301,7 +3421,7 @@ export class Game {
     }
 
     if (item.use === 'clock') {
-      this.hud?.toast?.(`${formatClock(this.timeOfDay)} · ${isDaytime(this.timeOfDay) ? 'день' : 'ночь'}`);
+      this.hud?.toast?.(`${formatClock(this.timeOfDay)} · ${t(isDaytime(this.timeOfDay) ? 'toast.day' : 'toast.night')}`);
       return true;
     }
 
@@ -3309,7 +3429,7 @@ export class Game {
       const p = this.player?.position;
       if (!p) return false;
       this.hud?.showMap?.();
-      this.hud?.toast?.(`Карта: X ${Math.floor(p.x)} · Z ${Math.floor(p.z)}`);
+      this.hud?.toast?.(t('toast.map', { x: Math.floor(p.x), z: Math.floor(p.z) }));
       return true;
     }
 
@@ -3324,7 +3444,7 @@ export class Game {
       entity.saddled = true;
       if (!this.isCreative()) this.inventory.consumeSelected(1);
       this.audio.playClick();
-      this.hud.toast(`${entity.name} оседлан`);
+      this.hud.toast(t('toast.saddled', { name: entityName(entity) }));
       this.onInventoryChanged();
       return true;
     }
@@ -3336,7 +3456,7 @@ export class Game {
       entity.armored = true;
       if (!this.isCreative()) this.inventory.consumeSelected(1);
       this.audio.playClick();
-      this.hud.toast(`Конская броня надета на ${entity.name.toLowerCase()}`);
+      this.hud.toast(t('toast.horseArmor', { name: entityName(entity) }));
       this.onInventoryChanged();
       return true;
     }
@@ -3391,7 +3511,7 @@ export class Game {
     if (!entity) return false;
     if (!this.isCreative()) this.inventory.consumeSelected(1);
     this.audio?.playClick();
-    this.hud?.toast(`${entity.name} призван`);
+    this.hud?.toast(t('toast.summoned', { name: entityName(entity) }));
     this.onInventoryChanged?.();
     return true;
   }
@@ -3415,7 +3535,7 @@ export class Game {
     if (type === 'minecart') {
       const axis = getRailAxis(target.id);
       if (!axis) {
-        this.hud?.toast?.('Вагонетка ставится только на рельсы');
+        this.hud?.toast?.(t('toast.minecartRail'));
         return false;
       }
       x = target.x + 0.5;
@@ -3423,7 +3543,7 @@ export class Game {
       y = target.y + 0.06;
     } else {
       if (target.id !== 11) {
-        this.hud?.toast?.('Лодка ставится только на воду');
+        this.hud?.toast?.(t('toast.boatWater'));
         return false;
       }
       const surface = waterSurfaceAt(this.world, target.x + 0.5, target.z + 0.5);
@@ -3437,14 +3557,14 @@ export class Game {
       Math.hypot(entity.position.x - x, entity.position.z - z) < 1.1
     ));
     if (occupied || Math.hypot(this.player?.position.x - x, this.player?.position.z - z) < 0.8) {
-      this.hud?.toast?.('Здесь уже стоит сущность');
+      this.hud?.toast?.(t('toast.entityHere'));
       return false;
     }
     const entity = this.entities.spawnVehicle(type, x, y, z);
     if (!entity) return false;
     if (!this.isCreative()) this.inventory.consumeSelected(1);
     this.audio?.playClick();
-    this.hud?.toast?.(`${entity.name} поставлена · ПКМ — сесть`);
+    this.hud?.toast?.(t('toast.vehiclePlaced', { name: entityName(entity) }));
     this.onInventoryChanged?.();
     return true;
   }
@@ -3488,7 +3608,7 @@ export class Game {
     const existingId = this.world.getBlock(x, y, z);
     if (existingId !== 0 && !getBlock(existingId).fluid) return false;
     if (this.player.intersectsBlock(x, y, z)) {
-      this.hud.toast('Здесь стоите вы');
+      this.hud.toast(t('toast.youStandHere'));
       return false;
     }
     if (!this.world.setBlock(x, y, z, placedId)) return false;
@@ -3539,7 +3659,7 @@ export class Game {
   sleepInBed(bed) {
     if (!this.world || !this.player) return;
     if (isDaytime(this.timeOfDay)) {
-      this.hud.toast('Спать можно только ночью');
+      this.hud.toast(t('toast.sleepNight'));
       return;
     }
     this.timeOfDay = 0;
@@ -3550,7 +3670,7 @@ export class Game {
       z: bed.z + 0.5,
     };
     this.audio.playClick();
-    this.hud.toast('Вы проспали ночь. Точка возрождения — у кровати.', 3000);
+    this.hud.toast(t('toast.slept'), 3000);
   }
 
   /**
@@ -3601,7 +3721,7 @@ export class Game {
       }
     }
     this.audio.playPlace(getBlock(55));
-    this.hud.toast('Портал в Ад зажжён');
+    this.hud.toast(t('toast.portalLit'));
     return true;
   }
 
@@ -3613,7 +3733,7 @@ export class Game {
     this.player.velocity.set(0, 0, 0);
     this.player.fallDistance = 0;
     this.audio.playClick();
-    this.hud.toast(`Вы оседлали ${entity.name.toLowerCase()} · Shift — слезть`);
+    this.hud.toast(t('toast.mounted', { name: entityName(entity) }));
   }
 
   dismount() {
@@ -3651,7 +3771,7 @@ export class Game {
     const reach = tool?.type === 'spear' ? 6.5 : bow ? 12 : 4.5;
     // A bow spends one arrow per shot, wherever it sits in the inventory.
     if (bow && !this.inventory.consumeItem(ITEM_IDS.ARROW, 1)) {
-      this.hud.toast('Нужны стрелы');
+      this.hud.toast(t('toast.needArrows'));
       return false;
     }
     if (this.tryAttackPlayer(reach)) return true;
@@ -3666,8 +3786,8 @@ export class Game {
 
     const died = this.entities.attack(hit.entity, damage, this.player, tool);
     this.audio.playClick();
-    if (died) this.hud.toast(`${hit.entity.name} побеждён`);
-    if (hit.entity.kind === 'villager') this.hud.toast('Железный голем разъярён!');
+    if (died) this.hud.toast(t('toast.defeated', { name: entityName(hit.entity) }));
+    if (hit.entity.kind === 'villager') this.hud.toast(t('toast.golemAngry'));
     return true;
   }
 
@@ -3736,7 +3856,7 @@ export class Game {
       startedAt: performance.now(),
       timeoutToast: false,
     };
-    this.setLoadingStatus('Переход между измерениями…', true);
+    this.setLoadingStatus(t('loading.dimensionTravelShort'), true);
     if (this.loadingProgress) this.loadingProgress.style.width = '0%';
     this.setState('loading');
     this.world.update(0, this.player.position);
@@ -3804,12 +3924,12 @@ export class Game {
     const id = this.world.getBlock(target.x, target.y, target.z);
     if (!isTillable(id)) return false;
     if (this.player.intersectsBlock(target.x, target.y, target.z)) {
-      this.hud.toast('Здесь стоите вы');
+      this.hud.toast(t('toast.youStandHere'));
       return true;
     }
     if (!this.setBlockSynced(target.x, target.y, target.z, FARMLAND_BLOCK)) return false;
     if (!this.isCreative() && this.inventory.damageSelected(1)) {
-      this.hud.toast('Мотыга сломана');
+      this.hud.toast(t('toast.hoeBroken'));
     }
     this.audio.playPlace(getBlock(FARMLAND_BLOCK));
     this.onInventoryChanged();
@@ -3823,7 +3943,7 @@ export class Game {
     const z = target.z;
     if (this.world.getBlock(x, y, z) !== 0) return false;
     if (this.player.intersectsBlock(x, y, z)) {
-      this.hud.toast('Здесь стоите вы');
+      this.hud.toast(t('toast.youStandHere'));
       return true;
     }
     const stageId = crop.stages[0];
@@ -3874,7 +3994,7 @@ export class Game {
       const existing = getBlock(existingId);
       if (existingId !== 0 && !existing.fluid && !existing.rail) return;
       if (this.player.intersectsBlock(part.x, part.y, part.z)) {
-        this.hud.toast('Здесь стоите вы');
+        this.hud.toast(t('toast.youStandHere'));
         return;
       }
     }
@@ -3909,7 +4029,7 @@ export class Game {
     const food = item.food;
     if (!food) return;
     if (this.player.hunger >= 20 && !food.regeneration && this.player.health >= this.player.maxHealth) {
-      this.hud.toast('Вы не голодны');
+      this.hud.toast(t('toast.notHungry'));
       this.eatCooldown = 0.8;
       return;
     }
@@ -3951,7 +4071,7 @@ export class Game {
     if (id !== this.lastHeldId) {
       this.lastHeldId = id;
       const item = id != null ? getItem(id) : null;
-      this.hud.setHeldName(item?.name ?? null);
+      this.hud.setHeldName(item ? itemName(item) : null);
       this.hud.setHeldTool(id, this.isCreative());
     }
     this.hud.setSelected(this.inventory.selected);
@@ -3965,7 +4085,7 @@ export class Game {
     if (announce || id !== this.lastHeldId) {
       this.lastHeldId = id;
       const item = id != null ? getItem(id) : null;
-      this.hud.setHeldName(item?.name ?? null);
+      this.hud.setHeldName(item ? itemName(item) : null);
       this.hud.setHeldTool(id, this.isCreative());
     }
   }
@@ -3993,10 +4113,11 @@ export class Game {
     if (!force && this.hudAccum < 0.1) return;
     this.hudAccum = 0;
     this.hud.updateStats(this.player);
-    const biome = this.world.getBiomeAt(
+    const biomeId = this.world.getBiomeIdAt?.(
       Math.floor(this.player.position.x),
       Math.floor(this.player.position.z),
-    ) ?? '—';
+    );
+    const biome = biomeId == null ? null : getBiomeInfo(biomeId);
     this.hud.updateLocation(biome, this.player.position);
     // Terrain sampling is far heavier than the text HUD; 4 Hz is plenty for a
     // 96x96 overview and cuts canvas uploads on software renderers.
@@ -4026,22 +4147,31 @@ export class Game {
 
     const p = this.player;
     const stats = this.world.getStats();
-    const biome = this.world.getBiomeAt(Math.floor(p.position.x), Math.floor(p.position.z)) ?? '—';
+    const biomeId = this.world.getBiomeIdAt?.(Math.floor(p.position.x), Math.floor(p.position.z));
+    const biome = biomeId == null ? '—' : biomeName(getBiomeInfo(biomeId));
     const facing = this.facingLabel();
     const held = this.inventory.selectedStack;
     const heldItem = held ? getItem(held.id) : null;
     const tool = getToolInfo(held?.id);
     const lines = [
-      `VoxelCraft · ${this.fps.toFixed(0)} FPS · ${GAME_MODE_LABELS[this.gameMode]}`,
+      `VoxelCraft · ${this.fps.toFixed(0)} FPS · ${gameModeName(this.gameMode, GAME_MODE_LABELS[this.gameMode])}`,
       `XYZ: ${p.position.x.toFixed(2)} / ${p.position.y.toFixed(2)} / ${p.position.z.toFixed(2)}`,
       `Chunk: ${Math.floor(p.position.x / 16)} ${Math.floor(p.position.z / 16)} · ${biome} · ${facing}`,
-      `Измерение: ${DIMENSION_LABELS[this.dimension] ?? this.dimension} · существ: ${this.entities?.entities.length ?? 0}`,
+      t('debug.dimension', {
+        dimension: dimensionLabel(this.dimension),
+        count: this.entities?.entities.length ?? 0,
+      }),
       `Seed: ${this.seedLabel}`,
-      `Time: ${formatClock(this.timeOfDay)} · ${this.state} · день ${this.settings.dayMinutes}м / ночь ${this.settings.nightMinutes}м`,
+      t('debug.time', {
+        clock: formatClock(this.timeOfDay),
+        state: this.state,
+        day: this.settings.dayMinutes,
+        night: this.settings.nightMinutes,
+      }),
       `Chunks: ${stats.readyChunks} ready / ${stats.loadedChunks} loaded`,
       `Triangles: ${formatNumber(stats.triangles)}`,
       `Queues: gen ${stats.genQueue + stats.genInFlight} · mesh ${stats.meshQueue + stats.meshInFlight} · workers ${stats.workers}`,
-      `Held: ${heldItem?.name ?? '—'}${held ? ` ×${held.count}` : ''}${tool ? ` · ${tool.type} T${tool.tier}` : ''}`,
+      `Held: ${heldItem ? itemName(heldItem) : '—'}${held ? ` ×${held.count}` : ''}${tool ? ` · ${tool.type} T${tool.tier}` : ''}`,
       `Motion: ${p.flying ? 'fly' : p.onGround ? 'ground' : 'air'}${p.inWater ? ' · water' : ''}${p.sprinting ? ' · sprint' : ''}${p.sneaking ? ' · sneak' : ''}`,
     ];
     this.hud.setDebug(true, lines);
@@ -4050,9 +4180,9 @@ export class Game {
   facingLabel() {
     const direction = this.player.getDirection();
     if (Math.abs(direction.x) > Math.abs(direction.z)) {
-      return direction.x > 0 ? 'восток' : 'запад';
+      return directionName(direction.x > 0 ? 'east' : 'west');
     }
-    return direction.z > 0 ? 'юг' : 'север';
+    return directionName(direction.z > 0 ? 'south' : 'north');
   }
 
   updateCamera(dt) {
